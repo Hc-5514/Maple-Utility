@@ -20,7 +20,16 @@ public final class BossItemDetailOptions {
 		if (itemName.endsWith("보스 반지 상자")) {
 			return RING_BOX;
 		}
-		if (itemName.equals("혼돈의 칠흑 장신구 상자")) {
+		if (itemName.equals("힐데의 찬란한 칠흑 장신구 상자")) {
+			return List.of("미트라의 분노 선택 상자", "창세의 뱃지", "컴플리트 언더컨트롤");
+		}
+		if (List.of("카이의 에테르넬 방어구 상자", "메이린의 에테르넬 방어구 상자", "힐데의 에테르넬 방어구 상자").contains(itemName)) {
+			return List.of("에테르넬 신발", "에테르넬 장갑", "에테르넬 망토");
+		}
+		if (List.of("시간의 에테르넬 방어구 상자", "운명의 에테르넬 방어구 상자", "단절의 에테르넬 방어구 상자").contains(itemName)) {
+			return List.of("에테르넬 모자", "에테르넬 상의", "에테르넬 하의", "에테르넬 어깨장식");
+		}
+		if (List.of("혼돈의 칠흑 장신구 상자", "카이의 칠흑 장신구 상자", "메이린의 칠흑 장신구 상자", "힐데의 칠흑 장신구 상자").contains(itemName)) {
 			return CHAOS_BLACK_ACCESSORY_BOX;
 		}
 		return List.of();
