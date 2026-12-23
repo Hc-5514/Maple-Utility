@@ -19,12 +19,6 @@ const period: BossPeriod = {
   }],
 }
 
-async function openSelection() {
-  const button = await screen.findByRole('button', { name: '보스 선택' }) as HTMLButtonElement
-  await waitFor(() => expect(button.disabled).toBe(false))
-  fireEvent.click(button)
-}
-
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
@@ -61,13 +55,7 @@ describe('BossContent', () => {
     expect(screen.getByText('7월')).toBeTruthy()
     expect(screen.queryByRole('button', { name: /^보스 월/ })).toBeNull()
 
-    await openSelection()
-    const dialog = screen.getByRole('dialog')
-    expect(within(dialog).getByRole('tab', { name: '7월' }).getAttribute('aria-selected')).toBe('true')
-    expect((await within(dialog).findByRole('checkbox', { name: '검은 마법사 EXTREME' }) as HTMLInputElement).checked).toBe(true)
-    fireEvent.click(within(dialog).getByRole('tab', { name: '8월' }))
-    expect(within(dialog).getByText('8월 0 / 1')).toBeTruthy()
-    expect((within(dialog).getByRole('checkbox', { name: '검은 마법사 EXTREME' }) as HTMLInputElement).checked).toBe(false)
+    expect(screen.queryByRole('button', { name: '보스 선택' })).toBeNull()
   })
 
   it('labels a single-month week with its month', async () => {
@@ -148,65 +136,6 @@ describe('BossContent', () => {
     expect((await screen.findByRole('checkbox', { name: '강렬한 힘의 결정 획득 여부' }) as HTMLInputElement).checked).toBe(false)
   })
 
-  it('saves a manually selected weekly boss when the selected week has no record', async () => {
-    vi.spyOn(client, 'get').mockImplementation(async (url) => {
-      if (url.includes('/candidates')) {
-        return { data: { success: true, data: url.includes('WEEKLY') ? [{
-          id: 5, bossName: '스우', difficulty: 'HARD', bossImage: null,
-          crystalPrice: 51_500_000, resetPeriod: 'WEEKLY',
-        }] : [] } } as AxiosResponse
-      }
-      return { data: { success: true, data: { weeklyBosses: [], monthlyBosses: [], weeklyCustomizable: true, monthlyCustomizable: true } } } as AxiosResponse
-    })
-    const post = vi.spyOn(client, 'post').mockResolvedValue({
-      data: { success: true, data: [] },
-    } as AxiosResponse)
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-
-    render(<QueryClientProvider client={queryClient}><BossContent characterId={1} date="2026-10-08" weekStart="2026-10-08" /></QueryClientProvider>)
-
-    await openSelection()
-    fireEvent.click(await screen.findByRole('checkbox', { name: '스우 HARD' }))
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '저장' }))
-
-    await waitFor(() => expect(post).toHaveBeenCalledWith('/scheduler/1/boss/selection', {
-      periodStart: '2026-10-08', resetPeriod: 'WEEKLY', bossIds: [5],
-    }))
-  })
-
-  it('limits one difficulty per boss and removes an unchecked boss after confirmation', async () => {
-    vi.spyOn(client, 'get').mockImplementation(async (url) => {
-      if (url.includes('/candidates')) {
-        return { data: { success: true, data: url.includes('WEEKLY') ? [
-          { id: 5, bossName: '스우', difficulty: 'HARD', bossImage: null, crystalPrice: 1, resetPeriod: 'WEEKLY' },
-          { id: 6, bossName: '스우', difficulty: 'EXTREME', bossImage: null, crystalPrice: 1, resetPeriod: 'WEEKLY' },
-        ] : [] } } as AxiosResponse
-      }
-      return { data: { success: true, data: { weeklyBosses: [{
-        characterId: 1, bossId: 5, bossName: '스우', difficulty: 'HARD',
-        resetPeriod: 'WEEKLY', isCompleted: true, syncedAt: null,
-      }], monthlyBosses: [], weeklyCustomizable: true, monthlyCustomizable: true } } } as AxiosResponse
-    })
-    const remove = vi.spyOn(client, 'delete').mockResolvedValue({ data: { success: true } } as AxiosResponse)
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-
-    render(<QueryClientProvider client={queryClient}><BossContent characterId={1} date="2026-10-08" weekStart="2026-10-08" /></QueryClientProvider>)
-
-    await openSelection()
-    const hard = await screen.findByRole('checkbox', { name: '스우 HARD' }) as HTMLInputElement
-    const extreme = screen.getByRole('checkbox', { name: '스우 EXTREME' }) as HTMLInputElement
-    expect(hard.checked).toBe(true)
-    expect(extreme.disabled).toBe(true)
-    fireEvent.click(hard)
-    expect(extreme.disabled).toBe(false)
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '저장' }))
-    fireEvent.click(await screen.findByRole('button', { name: '삭제 후 저장' }))
-
-    await waitFor(() => expect(remove).toHaveBeenCalledWith(
-      '/scheduler/1/boss/selection/5?periodStart=2026-10-08&resetPeriod=WEEKLY',
-    ))
-  })
-
   it('counts cleared bosses regardless of how many the scheduler lists', async () => {
     const boss = (bossId: number, isCompleted: boolean) => ({
       characterId: 1, bossId, bossName: `보스${bossId}`, difficulty: 'HARD',
@@ -228,38 +157,26 @@ describe('BossContent', () => {
     expect(screen.getAllByText(/^보스\d+$/)).toHaveLength(15)
   })
 
-  it('locks boss customization for recent scheduler periods', async () => {
-    vi.spyOn(client, 'get').mockResolvedValue({
-      data: { success: true, data: { weeklyBosses: [{
-        characterId: 1, bossId: 5, bossName: '스우', difficulty: 'HARD',
-        resetPeriod: 'WEEKLY', isCompleted: true, syncedAt: null,
-      }], monthlyBosses: [], weeklyCustomizable: false, monthlyCustomizable: false } },
-    } as AxiosResponse)
+  it('shows seven clears, five weekly slots, then a season card and a monthly slot', async () => {
+    const weeklyBosses = Array.from({ length: 7 }, (_, index) => ({
+      characterId: 1, bossId: index + 10, bossName: `보스${index}`, difficulty: 'HARD',
+      resetPeriod: 'WEEKLY', isCompleted: true, syncedAt: null,
+    }))
+    vi.spyOn(client, 'get').mockImplementation(async (url) => ({
+      data: { success: true, data: url.startsWith('/scheduler/') ? {
+        weeklyBosses, monthlyBosses: [],
+        weeklyClearMode: true, monthlyClearMode: true,
+        seasonBosses: [{ ...weeklyBosses[0], bossId: 9002, bossName: '힐데',
+          seasonNumber: 5, acquiredCrystalMeso: 450_000_000 }],
+      } : { ...period, bossId: 9002, maxPartySize: 1, items: [] } },
+    } as AxiosResponse))
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-
-    render(<QueryClientProvider client={queryClient}><BossContent characterId={1} date="2026-10-08" weekStart="2026-10-08" /></QueryClientProvider>)
-
-    expect(await screen.findByText('스우')).toBeTruthy()
-    expect((screen.getByRole('button', { name: '보스 선택' }) as HTMLButtonElement).disabled).toBe(true)
-    expect(screen.queryByRole('button', { name: '스우 삭제' })).toBeNull()
-  })
-
-  it('deletes a boss and its selected-period acquisitions after confirmation', async () => {
-    vi.spyOn(client, 'get').mockResolvedValue({
-      data: { success: true, data: { weeklyBosses: [{
-        characterId: 1, bossId: 5, bossName: '스우', difficulty: 'HARD',
-        resetPeriod: 'WEEKLY', isCompleted: true, syncedAt: null,
-      }], monthlyBosses: [], weeklyCustomizable: true, monthlyCustomizable: true } },
-    } as AxiosResponse)
-    const remove = vi.spyOn(client, 'delete').mockResolvedValue({ data: { success: true } } as AxiosResponse)
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-
-    render(<QueryClientProvider client={queryClient}><BossContent characterId={1} date="2026-10-08" weekStart="2026-10-08" /></QueryClientProvider>)
-    fireEvent.click(await screen.findByRole('button', { name: '스우 삭제' }))
-    fireEvent.click(await screen.findByRole('button', { name: '삭제' }))
-
-    await waitFor(() => expect(remove).toHaveBeenCalledWith(
-      '/scheduler/1/boss/selection/5?periodStart=2026-10-08&resetPeriod=WEEKLY',
-    ))
+    render(<QueryClientProvider client={queryClient}><BossContent characterId={1} date="2026-12-23" weekStart="2026-12-17" /></QueryClientProvider>)
+    await screen.findByText('7 / 12')
+    expect(screen.getAllByText('빈 슬롯')).toHaveLength(6)
+    expect(screen.getAllByRole('heading', { level: 3 }).map((node) => node.textContent))
+      .toEqual(['주간 보스', '시즌 보스', '월간 보스'])
+    fireEvent.click(screen.getByRole('button', { name: '힐데 드랍 아이템' }))
+    expect(await screen.findByRole('dialog', { name: '힐데 드랍 아이템' })).toBeTruthy()
   })
 })
