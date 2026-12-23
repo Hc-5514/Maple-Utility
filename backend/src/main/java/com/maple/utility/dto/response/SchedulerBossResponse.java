@@ -18,8 +18,16 @@ public record SchedulerBossResponse(
 		String resetPeriod,
 		boolean isCompleted,
 		LocalDateTime syncedAt,
-		Long acquiredCrystalMeso
+		Long acquiredCrystalMeso,
+		Integer seasonNumber
 ) implements Serializable {
+	public SchedulerBossResponse(Long characterId, String characterName, LocalDate recordDate, Long bossId,
+			String bossName, String difficulty, String bossImage, Long crystalPrice, String resetPeriod,
+			boolean isCompleted, LocalDateTime syncedAt, Long acquiredCrystalMeso) {
+		this(characterId, characterName, recordDate, bossId, bossName, difficulty, bossImage,
+				crystalPrice, resetPeriod, isCompleted, syncedAt, acquiredCrystalMeso, null);
+	}
+
 
 	public static SchedulerBossResponse from(SchedulerBossRecord record) {
 		return new SchedulerBossResponse(
@@ -34,12 +42,13 @@ public record SchedulerBossResponse(
 				record.getResetPeriod().name(),
 				record.isCompleted(),
 				record.getSyncedAt(),
-				record.getBoss().getCrystalPrice()
+				record.getBoss().getCrystalPrice(),
+				record.getBoss().getSeasonNumber()
 		);
 	}
 
 	public SchedulerBossResponse withAcquiredCrystalMeso(Long acquiredCrystalMeso) {
 		return new SchedulerBossResponse(characterId, characterName, recordDate, bossId, bossName, difficulty,
-				bossImage, crystalPrice, resetPeriod, isCompleted, syncedAt, acquiredCrystalMeso);
+				bossImage, crystalPrice, resetPeriod, isCompleted, syncedAt, acquiredCrystalMeso, seasonNumber);
 	}
 }

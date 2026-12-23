@@ -288,7 +288,7 @@ class NexonOpenApiClientTest {
 
 	@org.junit.jupiter.params.ParameterizedTest
 	@org.junit.jupiter.params.provider.CsvSource({"true,true", "false,false", "\"true\",true", "\"false\",false"})
-	void monthlyFlagAndRegisteredDifficultyArePreservedForBothWireFormats(String wireFlag, boolean completed) throws Exception {
+	void monthlyKeepsUnregisteredClearAndRegisteredDifficultyForBothWireFormats(String wireFlag, boolean completed) throws Exception {
 		when(nexonApiGateway.getWithStoredKey(eq(1L), contains("date=2026-09-30"), eq(NexonRequestMode.REALTIME),
 				eq(com.maple.utility.entity.SyncType.SCHEDULER_REALTIME), eq(false))).thenReturn(objectMapper.readTree("""
 				{"date":"2026-09-30T00:00+09:00","daily_contents":[],"weekly_contents":[],"boss_contents":[
@@ -296,8 +296,10 @@ class NexonOpenApiClientTest {
 				{"registration_flag":"true","content_name":"검은 마법사","difficulty":"extreme","cycle":"bossMonthly","complete_flag":%s}]}
 				""".formatted(wireFlag)));
 		var result = nexonOpenApiClient.getCharacterSchedulerForDateStrict(1L, "fixture-ocid", LocalDate.of(2026, 9, 30), NexonRequestMode.REALTIME);
-		assertThat(result.boss()).containsExactly(new NexonSchedulerResponse.Boss(LocalDate.of(2026, 9, 30),
-				"검은 마법사", Difficulty.EXTREME, ResetPeriod.MONTHLY, completed));
+		LocalDate date = LocalDate.of(2026, 9, 30);
+		assertThat(result.boss()).containsExactly(
+				new NexonSchedulerResponse.Boss(date, "검은 마법사", Difficulty.HARD, ResetPeriod.MONTHLY, true),
+				new NexonSchedulerResponse.Boss(date, "검은 마법사", Difficulty.EXTREME, ResetPeriod.MONTHLY, completed));
 	}
 
 	@Test

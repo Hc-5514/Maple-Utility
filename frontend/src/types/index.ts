@@ -106,7 +106,7 @@ export interface Character {
 export type BossDifficulty = 'EASY' | 'NORMAL' | 'HARD' | 'CHAOS' | 'EXTREME'
 export type ResetPeriod = 'WEEKLY' | 'MONTHLY'
 export type DropRateTier = 'HIGH' | 'NORMAL' | 'LOW'
-export type BossItemKind = 'CRYSTAL' | 'FIXED' | 'RANDOM' | 'LUCKY'
+export type BossItemKind = 'CRYSTAL' | 'MESO_POUCH' | 'FIXED' | 'RANDOM' | 'LUCKY'
 
 export interface BossDropItem {
   id: number
@@ -147,6 +147,7 @@ export interface BossPeriodDraft extends BossPeriod {
 }
 
 export interface BossCandidate {
+  seasonNumber?: number | null
   id: number
   bossName: string
   difficulty: BossDifficulty
@@ -193,6 +194,7 @@ export interface SchedulerWeeklyRecord {
 }
 
 export interface SchedulerBossRecord {
+  seasonNumber?: number | null
   id?: number
   characterId: number
   characterName?: string
@@ -256,6 +258,7 @@ export interface CharacterSchedulerSummary {
   worldName: string | null
   daily: SchedulerProgress
   weekly: SchedulerProgress
+  seasonBoss?: SchedulerProgress | null
   weeklyBoss: SchedulerProgress
   monthlyBoss: SchedulerProgress
 }
@@ -268,6 +271,10 @@ export interface SchedulerSummary {
 export interface SchedulerBossDetail {
   weeklyBosses: SchedulerBossRecord[]
   monthlyBosses: SchedulerBossRecord[]
+  weeklyClearMode?: boolean
+  monthlyClearMode?: boolean
+  seasonBosses?: SchedulerBossRecord[]
+  seasonCandidates?: BossCandidate[]
   weeklyCustomizable: boolean
   monthlyCustomizable: boolean
 }

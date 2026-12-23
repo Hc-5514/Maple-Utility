@@ -76,7 +76,8 @@ export function useBossCandidates(characterId: number, resetPeriod: 'WEEKLY' | '
       )
       return data.data
     },
-    enabled: characterId > 0 && resetPeriod !== null,
+    // 보스 수동 편집 중단. 기존 선택 UI와 API 호출은 비활성 상태로 보존.
+    enabled: false,
   })
 }
 

@@ -64,6 +64,18 @@ public class SchedulerSyncService {
 		this.syncLock = syncLock;
 	}
 
+	private BossClearPolicy clearPolicy;
+
+	@org.springframework.beans.factory.annotation.Autowired
+	public void configureClearPolicy(BossClearPolicy clearPolicy) {
+		this.clearPolicy = clearPolicy;
+	}
+
+	private boolean writableBossPeriod(LocalDate date, ResetPeriod period) {
+		LocalDate start = period == ResetPeriod.MONTHLY ? date.withDayOfMonth(1) : SchedulerPeriodPolicy.weekStart(date);
+		return clearPolicy == null || clearPolicy.usesClears(start, period);
+	}
+
 	@Transactional
 	public void syncCharacters(Long userId, List<MapleCharacter> characters) {
 		for (MapleCharacter character : characters) {
@@ -199,7 +211,7 @@ public class SchedulerSyncService {
 	) {
 		Set<Long> registeredBossIds = new HashSet<>();
 		for (NexonSchedulerResponse.Boss source : bossRecords) {
-			if (source.recordDate() == null) {
+			if (source.recordDate() == null || !writableBossPeriod(source.recordDate(), source.resetPeriod())) {
 				continue;
 			}
 			BossMaster boss = bossMasterRepository
@@ -225,7 +237,8 @@ public class SchedulerSyncService {
 			}
 		}
 		bossRecordRepository.deleteAll(bossRecordRepository.findByCharacterIdAndRecordDateOrderByBoss_SortOrderAscIdAsc(character.getId(), recordDate)
-				.stream().filter(record -> record.getResetPeriod() != ResetPeriod.MONTHLY || record.getSyncedAt() != null)
+				.stream().filter(record -> writableBossPeriod(record.getRecordDate(), record.getResetPeriod()))
+				.filter(record -> record.getResetPeriod() != ResetPeriod.MONTHLY || record.getSyncedAt() != null)
 				.filter(record -> !registeredBossIds.contains(record.getBoss().getId())).toList());
 	}
 }

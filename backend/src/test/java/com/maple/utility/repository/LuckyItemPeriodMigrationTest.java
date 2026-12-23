@@ -16,7 +16,7 @@ class LuckyItemPeriodMigrationTest {
 	void classifiesOnlyTheApprovedCatalogAndPreservesFixedAndCrystalItems() throws Exception {
 		try (var db = new SyncJobRepositoryTest.Database("25")) {
 			var original = db.jdbc.queryForList("SELECT id, item_kind FROM boss_drop_items WHERE item_kind <> 'RANDOM'");
-			db.migrate(null);
+			db.migrate("26");
 
 			assertThat(db.jdbc.queryForObject("SELECT count(DISTINCT item_name) FROM boss_drop_items WHERE item_kind = 'LUCKY'", Integer.class))
 					.isEqualTo(44);
@@ -44,7 +44,7 @@ class LuckyItemPeriodMigrationTest {
 			Long monthly = acquisition(db, character, monthlyBoss, "2028-02-29", null);
 			var before = db.jdbc.queryForList("SELECT id, character_id, boss_drop_item_id, acquired_date, boss_period_entry_id, memo, quantity, meso_amount, detail_item FROM boss_item_acquisitions ORDER BY id");
 
-			db.migrate(null);
+			db.migrate("26");
 
 			assertThat(db.jdbc.queryForList("SELECT id, character_id, boss_drop_item_id, acquired_date, boss_period_entry_id, memo, quantity, meso_amount, detail_item FROM boss_item_acquisitions ORDER BY id"))
 					.containsExactlyElementsOf(before);
@@ -62,7 +62,7 @@ class LuckyItemPeriodMigrationTest {
 	void doesNotPromoteUnknownRandomItems() throws Exception {
 		try (var db = new SyncJobRepositoryTest.Database("25")) {
 			db.jdbc.update("INSERT INTO boss_drop_items (boss_id, item_name, item_kind) VALUES (?, '미확인 확률 보상', 'RANDOM')", boss(db, "스우", "HARD"));
-			db.migrate(null);
+			db.migrate("26");
 			assertThat(db.jdbc.queryForObject("SELECT item_kind FROM boss_drop_items WHERE item_name = '미확인 확률 보상'", String.class)).isEqualTo("RANDOM");
 		}
 	}

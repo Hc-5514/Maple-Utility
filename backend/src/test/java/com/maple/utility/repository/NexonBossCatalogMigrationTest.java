@@ -78,11 +78,32 @@ class NexonBossCatalogMigrationTest {
 			""";
 
 	@Test
+	void addsSevenSeasonRewardSetsAndKeepsExistingMeirinIds() throws Exception {
+		try (var database = new SyncJobRepositoryTest.Database("28")) {
+			String meirinIds = "SELECT id FROM boss_master WHERE boss_name = '시즌 보스 메이린' ORDER BY id";
+			var ids = database.jdbc.queryForList(meirinIds, Long.class);
+			database.migrate("30");
+			assertThat(database.jdbc.queryForList(meirinIds, Long.class)).isEqualTo(ids);
+			assertThat(database.jdbc.queryForList("""
+					SELECT d.default_quantity FROM boss_drop_items d JOIN boss_master b ON b.id = d.boss_id
+					WHERE b.season_number IS NOT NULL AND d.item_kind = 'MESO_POUCH'
+						AND b.max_party_size = 1 AND b.crystal_price = 0
+					ORDER BY b.season_number, d.default_quantity
+					""", Integer.class)).containsExactly(30, 60, 30, 60, 20, 45, 75);
+			assertThat(database.jdbc.queryForObject("""
+					SELECT COUNT(*) FROM boss_drop_items d JOIN boss_master b ON b.id = d.boss_id
+					WHERE b.season_number IS NOT NULL AND d.item_kind = 'CRYSTAL'
+					""", Long.class)).isZero();
+			assertThat(database.jdbc.queryForObject("SELECT COUNT(*) FROM boss_clear_policy", Long.class)).isEqualTo(1);
+		}
+	}
+
+	@Test
 	void newCatalogEntriesAreAddedWithPartyLimitsAndDropItems() throws Exception {
 		try (var database = new SyncJobRepositoryTest.Database("24")) {
 			assertThat(count(database, "림보", "EXTREME")).isZero();
 
-			database.migrate(null);
+			database.migrate("28");
 
 			var rows = database.jdbc.queryForList("""
 					SELECT boss_name, difficulty, reset_period, crystal_price, max_party_size, is_active

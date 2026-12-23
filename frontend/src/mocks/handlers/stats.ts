@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw'
-import { previewBoss, previewCharacter, previewDate, previewPeriods, savedPreviewPeriods } from '../fixtures/nexonPreview'
+import { getPreviewPeriod, seasonWeek, seasonBosses, previewBoss, previewCharacter, previewDate, previewPeriods, savedPreviewPeriods } from '../fixtures/nexonPreview'
 import catalog from '../fixtures/nexonPreviewCatalog.json'
 import { previewHistory } from '../fixtures/nexonPreviewHistory'
 import { novemberBossItems, previewBossNames, previewCrystalWeeks, septemberBossItems } from '../fixtures/statsPreview'
@@ -65,6 +65,14 @@ export const statsHandlers = [
       if (!crystal?.acquired || crystal.mesoAmount === null || !boss) return []
       return [{ weekStart: thursdayWeekStart(new Date(`${period.periodStart}T12:00:00`)), bossName: boss.bossName, difficulty: boss.difficulty, income: crystal.mesoAmount, resetPeriod: boss.resetPeriod }]
     })
+    if ((characterId === null || characterId === 1) && inRange(seasonWeek, params.get('dateFrom'), params.get('dateTo'))) {
+      const boss = seasonBosses[1]
+      const pouch = getPreviewPeriod(1, boss.id, seasonWeek)?.items[0]
+      if (pouch?.acquired && pouch.mesoAmount) {
+        details.push({ weekStart: seasonWeek, bossName: boss.bossName, difficulty: boss.difficulty,
+          income: pouch.mesoAmount, resetPeriod: boss.resetPeriod })
+      }
+    }
     const seeded = previewCrystalWeeks
       .filter((week) => (characterId === null || week.characterId === characterId)
         && inRange(week.weekStart, params.get('dateFrom'), params.get('dateTo')))

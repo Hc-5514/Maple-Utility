@@ -77,6 +77,8 @@ public class SchedulerController {
 		return schedulerService.getBoss(currentUserId(authentication), characterId, weeklyDate, monthlyDate, date);
 	}
 
+ /* 실제 처치 기록 기준 전환으로 수동 보스 후보·등록·변경·삭제 엔드포인트 중단.
+    과거 수동 설정은 조회 호환을 위해 보존하며 신규 편집은 제공하지 않음.
 	@GetMapping("/{characterId}/boss/candidates")
 	public List<BossCandidateResponse> getBossCandidates(
 			@PathVariable Long characterId,
@@ -114,6 +116,8 @@ public class SchedulerController {
 	) {
 		schedulerService.hideBossFromPeriod(currentUserId(authentication), characterId, bossId, periodStart, resetPeriod);
 	}
+
+	*/
 
 	@GetMapping("/{characterId}/guild")
 	public List<SchedulerWeeklyResponse> getGuild(

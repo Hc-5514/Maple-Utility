@@ -45,6 +45,16 @@ public class BossDropService {
 	private final BossItemAcquisitionRepository bossItemAcquisitionRepository;
 	private final CharacterRepository characterRepository;
 	private final BossPeriodEntryRepository bossPeriodEntryRepository;
+	private BossIncomeService incomeService;
+	private BossClearPolicy clearPolicy;
+	private SchedulerService schedulerService;
+
+	@org.springframework.beans.factory.annotation.Autowired
+	public void setIncomePolicy(BossIncomeService incomeService, BossClearPolicy clearPolicy, SchedulerService schedulerService) {
+		this.incomeService = incomeService;
+		this.clearPolicy = clearPolicy;
+		this.schedulerService = schedulerService;
+	}
 
 	public BossDropService(
 			BossMasterRepository bossMasterRepository,
@@ -121,8 +131,17 @@ public class BossDropService {
 		MapleCharacter character = findCharacter(userId, request.characterId());
 		BossMaster boss = findBoss(bossId);
 		validatePeriodStart(boss, request.periodStart());
+		if (clearPolicy != null && clearPolicy.usesClears(request.periodStart(), boss.getResetPeriod())
+				&& schedulerService != null && schedulerService.getPeriodBosses(character, request.periodStart(), boss.getResetPeriod())
+						.stream().noneMatch(record -> record.bossId().equals(bossId) && record.isCompleted())) {
+			throw new ApiException(HttpStatus.BAD_REQUEST, "BOSS_NOT_CLEARED", "미처치 보스 획득 기록 저장 불가");
+		}
 		if (request.partySize() < 1 || request.partySize() > boss.getMaxPartySize()) {
 			throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_PARTY_SIZE", "파티 인원 오류");
+		}
+		if (boss.getMaxPartySize() == 1 && boss.getCrystalPrice() == 0
+				&& request.crystalPrice() != null && request.crystalPrice() != 0) {
+			throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_CRYSTAL_PRICE", "결정 미지급 보스 가격 수정 불가");
 		}
 		List<BossDropItem> dropItems = bossDropItemRepository.findByBossIdAndActiveTrueOrderByIdAsc(bossId);
 		Map<Long, BossDropItem> dropItemsById = dropItems.stream()
@@ -132,7 +151,13 @@ public class BossDropService {
 			if (!submittedIds.add(item.bossDropItemId()) || !dropItemsById.containsKey(item.bossDropItemId())) {
 				throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_BOSS_DROP_ITEM", "보스 드랍 아이템 오류");
 			}
-			if (item.acquired() && dropItemsById.get(item.bossDropItemId()).getItemKind() != BossItemKind.CRYSTAL
+			BossDropItem submitted = dropItemsById.get(item.bossDropItemId());
+			if (submitted.getItemKind() == BossItemKind.MESO_POUCH
+					&& (item.quantity() < 1 || item.quantity() > submitted.getDefaultQuantity())) {
+				throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_POUCH_QUANTITY", "메소 주머니 수량 오류");
+			}
+			if (item.acquired() && submitted.getItemKind() != BossItemKind.CRYSTAL
+					&& submitted.getItemKind() != BossItemKind.MESO_POUCH
 					&& item.mesoAmount() != null) {
 				throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_MESO_AMOUNT", "결정석 외 메소 금액 오류");
 			}
@@ -167,10 +192,11 @@ public class BossDropService {
 				continue;
 			}
 			BossDropItem dropItem = dropItemsById.get(item.bossDropItemId());
-			// 결정 메소는 클라이언트 값을 무시하고 결정 가격 / 인원수로 서버에서 계산
+			// 결정과 주머니 메소는 클라이언트 값을 무시하고 서버에서 계산
 			Long mesoAmount = dropItem.getItemKind() == BossItemKind.CRYSTAL
 					? crystalMeso(crystalPrice, request.partySize())
-					: null;
+					: dropItem.getItemKind() == BossItemKind.MESO_POUCH
+							? item.quantity() * BossIncomeService.POUCH_UNIT_MESO : null;
 			String detailItem = normalizeDetailItem(item.detailItem());
 			if (acquisition == null) {
 				bossItemAcquisitionRepository.save(BossItemAcquisition.createForPeriod(
@@ -196,20 +222,25 @@ public class BossDropService {
 				.findByCharacter_IdAndBossDropItem_Boss_IdOrderByAcquiredDateDescIdDesc(characterId, boss.getId())) {
 			latest.putIfAbsent(acquisition.getBossDropItem().getId(), acquisition);
 		}
-		int partySize = entry == null ? 1 : entry.getPartySize();
+		int partySize = entry != null ? entry.getPartySize()
+				: incomeService != null && clearPolicy != null && clearPolicy.usesClears(periodStart, boss.getResetPeriod())
+						? incomeService.defaultPartySize(characterId, boss, periodStart) : 1;
 		long crystalPrice = entry == null ? boss.getCrystalPrice() : entry.effectiveCrystalPrice(boss.getCrystalPrice());
 		List<BossPeriodResponse.Item> items = activeDropItems(boss.getId())
 				.stream().map(dropItem -> {
 					BossItemAcquisition saved = current.get(dropItem.getId());
 					BossItemAcquisition previous = latest.get(dropItem.getId());
 					int quantity = saved != null ? saved.getQuantity()
-							: previous != null ? previous.getQuantity() : dropItem.getDefaultQuantity();
+							: dropItem.getItemKind() == BossItemKind.MESO_POUCH ? dropItem.getDefaultQuantity()
+									: previous != null ? previous.getQuantity() : dropItem.getDefaultQuantity();
 					Long mesoAmount = dropItem.getItemKind() == BossItemKind.CRYSTAL
 							? crystalMeso(crystalPrice, partySize)
-							: null;
-					// 저장 이력이 없는 기간은 결정 아이템을 기본 획득 처리
+							: dropItem.getItemKind() == BossItemKind.MESO_POUCH
+									? quantity * BossIncomeService.POUCH_UNIT_MESO : null;
+					// 저장 이력이 없는 기간은 결정과 메소 주머니를 기본 전량 획득 처리
 					boolean acquired = saved != null
-							|| (entry == null && dropItem.getItemKind() == BossItemKind.CRYSTAL);
+							|| (entry == null && (dropItem.getItemKind() == BossItemKind.CRYSTAL
+									|| dropItem.getItemKind() == BossItemKind.MESO_POUCH));
 					return new BossPeriodResponse.Item(BossDropItemResponse.from(dropItem), acquired, quantity, mesoAmount,
 							saved == null ? null : saved.getDetailItem());
 				}).toList();

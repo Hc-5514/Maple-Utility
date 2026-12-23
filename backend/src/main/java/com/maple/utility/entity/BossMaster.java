@@ -1,5 +1,7 @@
 package com.maple.utility.entity;
 
+import java.time.LocalDate;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -47,6 +49,15 @@ public class BossMaster extends BaseTimeEntity {
 
 	@Column(name = "max_party_size", nullable = false)
 	private int maxPartySize = 6;
+
+	@Column(name = "season_number")
+	private Integer seasonNumber;
+
+	@Column(name = "season_start")
+	private LocalDate seasonStart;
+
+	@Column(name = "season_end")
+	private LocalDate seasonEnd;
 
 	@Column(name = "is_active", nullable = false)
 	private boolean active;

@@ -261,7 +261,8 @@ public class NexonOpenApiClient {
 	private List<NexonSchedulerResponse.Boss> parseBossRecords(JsonNode records, LocalDate recordDate, boolean strict) {
 		List<NexonSchedulerResponse.Boss> bossRecords = new ArrayList<>();
 		for (JsonNode record : records) {
-			if (!flag(record, "registration_flag")) {
+			// 미등록 보스의 실제 처치도 수집하며 미등록·미처치 항목은 제외.
+			if (!flag(record, "registration_flag") && !flag(record, "complete_flag")) {
 				continue;
 			}
 			String bossName = requiredText(record, "content_name");

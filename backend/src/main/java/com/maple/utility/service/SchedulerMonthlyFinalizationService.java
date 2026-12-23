@@ -38,6 +38,12 @@ public class SchedulerMonthlyFinalizationService {
 		this.records = records; this.characters = characters; this.bosses = bosses; this.lock = lock;
 		this.transaction = new TransactionTemplate(manager); this.clock = clock;
 	}
+	private BossClearPolicy clearPolicy;
+	@org.springframework.beans.factory.annotation.Autowired
+	public void configureClearPolicy(BossClearPolicy clearPolicy) { this.clearPolicy = clearPolicy; }
+	private boolean writableMonth(java.time.LocalDate month) {
+		return clearPolicy == null || clearPolicy.usesClears(month, ResetPeriod.MONTHLY);
+	}
 	public void expireOldTargets() {
 		var now = LocalDateTime.now(clock);
 		int expired = records.expire(now.toLocalDate(), now);
@@ -47,14 +53,14 @@ public class SchedulerMonthlyFinalizationService {
 		var now = LocalDateTime.now(clock);
 		expireOldTargets();
 		var month = SchedulerPeriodPolicy.lastMonthStart(now.toLocalDate());
-		if (!SchedulerPeriodPolicy.canFinalizeMonth(month.plusMonths(1).minusDays(1), now)) { return List.of(); }
+		if (!writableMonth(month) || !SchedulerPeriodPolicy.canFinalizeMonth(month.plusMonths(1).minusDays(1), now)) { return List.of(); }
 		if (seed) { records.seed(userId, month); }
 		return List.copyOf(records.due(userId, now.toLocalDate()));
 	}
 	public boolean hasPending(Long userId) {
 		var now = LocalDateTime.now(clock);
 		var month = SchedulerPeriodPolicy.lastMonthStart(now.toLocalDate());
-		return SchedulerPeriodPolicy.canFinalizeMonth(month.plusMonths(1).minusDays(1), now)
+		return writableMonth(month) && SchedulerPeriodPolicy.canFinalizeMonth(month.plusMonths(1).minusDays(1), now)
 				&& records.hasDueOrUnseeded(userId, month, now.toLocalDate());
 	}
 	public boolean finalizePrepared(Long userId, List<Target> targets, NexonRequestMode mode,
@@ -65,6 +71,7 @@ public class SchedulerMonthlyFinalizationService {
 			try {
 				Boolean saved = transaction.execute(status -> {
 					var now = LocalDateTime.now(clock);
+					if (!writableMonth(target.monthStartDate())) { return false; }
 					if (target.userId() != userId || !SchedulerPeriodPolicy.canFinalizeMonth(target.recordDate(), now)) {
 						records.expire(now.toLocalDate(), now); return false;
 					}

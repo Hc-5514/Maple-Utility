@@ -7,6 +7,9 @@ const CHAOS_BLACK_ACCESSORY_BOX = [
 
 export function detailOptionsFor(itemName: string): string[] {
   if (itemName.endsWith('보스 반지 상자')) return RING_BOX
-  if (itemName === '혼돈의 칠흑 장신구 상자') return CHAOS_BLACK_ACCESSORY_BOX
+  if (itemName === '힐데의 찬란한 칠흑 장신구 상자') return ['미트라의 분노 선택 상자', '창세의 뱃지', '컴플리트 언더컨트롤']
+  if (itemName === '힐데의 에테르넬 방어구 상자') return ['에테르넬 신발', '에테르넬 장갑', '에테르넬 망토']
+  if (itemName === '단절의 에테르넬 방어구 상자') return ['에테르넬 모자', '에테르넬 상의', '에테르넬 하의', '에테르넬 어깨장식']
+  if (itemName.endsWith('의 칠흑 장신구 상자')) return CHAOS_BLACK_ACCESSORY_BOX
   return []
 }
