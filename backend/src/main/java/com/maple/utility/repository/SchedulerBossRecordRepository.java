@@ -67,6 +67,19 @@ public interface SchedulerBossRecordRepository extends JpaRepository<SchedulerBo
 
 	@Query("""
 			select record from SchedulerBossRecord record
+			where record.character.id = :characterId and record.recordDate between :startDate and :endDate
+			and record.resetPeriod = :resetPeriod and record.syncedAt is not null
+			and record.recordDate = (
+					select max(latest.recordDate) from SchedulerBossRecord latest
+					where latest.character.id = record.character.id and latest.boss.id = record.boss.id
+					and latest.resetPeriod = record.resetPeriod and latest.syncedAt is not null
+					and latest.recordDate between :startDate and :endDate)
+			order by record.boss.sortOrder asc, record.id asc
+			""")
+	List<SchedulerBossRecord> findLatestAutomatic(Long characterId, LocalDate startDate, LocalDate endDate, ResetPeriod resetPeriod);
+
+	@Query("""
+			select record from SchedulerBossRecord record
 			where record.character.id = :characterId and record.resetPeriod = com.maple.utility.entity.ResetPeriod.MONTHLY
 			and record.recordDate between :startDate and :endDate and record.syncedAt is null
 			order by record.recordDate asc, record.id asc

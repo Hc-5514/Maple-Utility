@@ -7,6 +7,15 @@ public record SchedulerBossDetailResponse(
 		List<SchedulerBossResponse> weeklyBosses,
 		List<SchedulerBossResponse> monthlyBosses,
 		boolean weeklyCustomizable,
-		boolean monthlyCustomizable
+		boolean monthlyCustomizable,
+		boolean weeklyClearMode,
+		boolean monthlyClearMode,
+		List<SchedulerBossResponse> seasonBosses,
+		List<BossCandidateResponse> seasonCandidates
 ) implements Serializable {
+	public SchedulerBossDetailResponse(List<SchedulerBossResponse> weeklyBosses, List<SchedulerBossResponse> monthlyBosses,
+			boolean weeklyCustomizable, boolean monthlyCustomizable) {
+		this(weeklyBosses, monthlyBosses, weeklyCustomizable, monthlyCustomizable, false, false, List.of(), List.of());
+	}
+
 }
