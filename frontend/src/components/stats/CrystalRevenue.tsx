@@ -174,7 +174,7 @@ export default function CrystalRevenue({
           </div>
         </div>
         <p className="text-[12px] leading-[1.2] text-[var(--dash-muted)]">
-          월간 보스 수익은 매월 1일이 속한 주(목요일 시작)에 합산됩니다.
+          주간 결정 수익에는 시즌 보스의 황금 메소 주머니가 포함됩니다. 월간 보스 수익은 매월 1일이 속한 주(목요일 시작)에 합산됩니다.
         </p>
       </div>
     </section>
