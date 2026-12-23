@@ -1,5 +1,7 @@
 package com.maple.utility.dto.response;
 
+import java.io.Serializable;
+
 import com.maple.utility.entity.BossMaster;
 
 public record BossCandidateResponse(
@@ -8,8 +10,12 @@ public record BossCandidateResponse(
 		String difficulty,
 		String bossImage,
 		long crystalPrice,
-		String resetPeriod
-) {
+		String resetPeriod,
+		Integer seasonNumber
+) implements Serializable {
+	public BossCandidateResponse(Long id, String bossName, String difficulty, String bossImage, long crystalPrice, String resetPeriod) {
+		this(id, bossName, difficulty, bossImage, crystalPrice, resetPeriod, null);
+	}
 	public static BossCandidateResponse from(BossMaster boss) {
 		return new BossCandidateResponse(
 				boss.getId(),
@@ -17,7 +23,8 @@ public record BossCandidateResponse(
 				boss.getDifficulty().name(),
 				boss.getBossImage(),
 				boss.getCrystalPrice(),
-				boss.getResetPeriod().name()
+				boss.getResetPeriod().name(),
+				boss.getSeasonNumber()
 		);
 	}
 }

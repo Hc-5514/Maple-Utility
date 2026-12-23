@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import BossCard from './BossCard'
+import DifficultyBadge from '../common/DifficultyBadge'
 import BossDropModal from './BossDropModal'
-import ThemedConfirmDialog from '../common/ThemedConfirmDialog'
 import { useThemeStore } from '../../stores/themeStore'
 import { characterAssets } from './assets'
-import { controlButton, countPill, detailCard } from './styles'
-import BossSelectionModal, { BOSS_LIMITS, clearedCount, countLabel, type BossSelectionChange, type MonthlyBlock } from './BossSelectionModal'
-import { addBossesToPeriod, hideBossFromPeriod, saveBossPeriod, useCharacterBoss } from '../../hooks/useCharacterDetail'
+import { countPill, detailCard } from './styles'
+import { BOSS_LIMITS, clearedCount, countLabel } from './BossSelectionModal'
+import { saveBossPeriod, useCharacterBoss } from '../../hooks/useCharacterDetail'
 import { monthLabel, weekMonths } from '../../utils/date'
 import type { BossPeriod, BossPeriodDraft, SchedulerBossRecord } from '../../types'
 
@@ -25,30 +25,39 @@ function BossGroup({
   counts,
   records,
   onClickDetail,
-  onDelete,
+  emptySlots = 0,
+  monthBadge,
+  showHeading = true,
 }: {
   title: string
   counts: string[]
   records: BossRecord[]
   onClickDetail: (record: BossRecord) => void
-  onDelete: (record: BossRecord) => (() => void) | undefined
+  emptySlots?: number
+  monthBadge?: string
+  showHeading?: boolean
 }) {
   return (
     <>
-      <div className="flex items-center gap-[10px]">
+      {showHeading && <div className="flex items-center gap-[10px]">
         <h3 className="text-[15px] font-bold">{title}</h3>
         {counts.map((count) => <span key={count} className={countPill}>{count}</span>)}
-      </div>
-      {records.length > 0 && (
+      </div>}
+      {(records.length > 0 || emptySlots > 0) && (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {records.map((record, idx) => (
             <BossCard
               key={record.id ?? `${record.characterId}-${record.bossId}-${idx}`}
               record={record}
               onClickDetail={() => onClickDetail(record)}
-              onDelete={onDelete(record)}
               badge={record.monthStart && monthLabel(record.monthStart)}
             />
+          ))}
+          {Array.from({ length: emptySlots }, (_, index) => (
+            <div key={`empty-${index}`} aria-label={monthBadge ? `${monthBadge} 빈 슬롯` : '빈 슬롯'}
+              className="flex min-h-[131px] items-center justify-center rounded-[14px] border border-[var(--dash-subtle-border)] bg-[var(--dash-subtle)] text-[13px] text-[var(--dash-muted)]">
+              {monthBadge && <span className="mr-2">{monthBadge}</span>}빈 슬롯
+            </div>
           ))}
         </div>
       )}
@@ -70,10 +79,6 @@ export default function BossContent({ characterId, date, weekStart: selectedWeek
     setShownWeekStart(selectedWeekStart)
     setSelectedRecord(null)
   }
-  const [selecting, setSelecting] = useState(false)
-  const [deleteError, setDeleteError] = useState<string | null>(null)
-  const [pendingDelete, setPendingDelete] = useState<BossRecord | null>(null)
-  const [deleting, setDeleting] = useState(false)
   const assets = characterAssets[useThemeStore().theme]
   const [drafts, setDrafts] = useState<Record<string, BossPeriodDraft>>({})
   const [saving, setSaving] = useState(false)
@@ -122,7 +127,7 @@ export default function BossContent({ characterId, date, weekStart: selectedWeek
       }
       await queryClient.invalidateQueries({
         predicate: (query) => typeof query.queryKey[0] === 'string'
-          && (query.queryKey[0].startsWith('stats/') || query.queryKey[0] === 'scheduler/boss'),
+          && (query.queryKey[0].startsWith('stats/') || query.queryKey[0] === 'scheduler/boss' || query.queryKey[0] === 'scheduler/summary'),
       })
       setSaveSuccess(true)
     } catch {
@@ -133,86 +138,21 @@ export default function BossContent({ characterId, date, weekStart: selectedWeek
   }
 
   const weeklyRecords: BossRecord[] = first.data?.weeklyBosses ?? []
-  const weeklyCustomizable = first.data?.weeklyCustomizable === true
-  const monthBlocks: MonthlyBlock[] = months.map((start, index) => {
-    const data = queries[index]?.data
-    return {
-      start,
-      records: (data?.monthlyBosses ?? []).map((record) => ({ ...record, monthStart: start })),
-      customizable: data?.monthlyCustomizable === true,
-    }
-  })
-  const monthlyRecords: BossRecord[] = monthBlocks.flatMap((block) => block.records)
-  const canCustomize = (record: BossRecord) => record.resetPeriod === 'MONTHLY'
-    ? monthBlocks.some((block) => block.start === record.monthStart && block.customizable)
-    : weeklyCustomizable
-  const anyCustomizable = weeklyCustomizable || monthBlocks.some((block) => block.customizable)
-
-  const clearPeriodDraft = (record: BossRecord) => {
-    if (!record.bossId) return
-    const draftKey = keyFor(record.bossId, periodStart(record))
-    setDrafts((previous) => {
-      const next = { ...previous }
-      delete next[draftKey]
-      return next
-    })
-  }
-
-  const refreshBossQueries = async () => {
-    await queryClient.invalidateQueries({ queryKey: ['scheduler/boss', characterId, selectedWeekStart] })
-    await queryClient.invalidateQueries({ queryKey: ['scheduler/summary'] })
-    await queryClient.invalidateQueries({ predicate: (query) => String(query.queryKey[0]).startsWith('stats/') })
-  }
-
-  const saveSelection = async ({ add, remove }: BossSelectionChange) => {
-    try {
-      for (const record of remove) {
-        if (!record.bossId) continue
-        await hideBossFromPeriod(characterId, record.bossId, periodStart(record), record.resetPeriod)
-        clearPeriodDraft(record)
-      }
-      const additions = [
-        { periodStart: selectedWeekStart, resetPeriod: 'WEEKLY' as const, bossIds: add.WEEKLY },
-        ...Object.entries(add.MONTHLY).map(([start, bossIds]) => ({ periodStart: start, resetPeriod: 'MONTHLY' as const, bossIds })),
-      ]
-      for (const addition of additions) {
-        if (addition.bossIds.length > 0) await addBossesToPeriod(characterId, addition)
-      }
-    } finally {
-      await refreshBossQueries()
-    }
-  }
-
-  const deleteBoss = async (record: BossRecord) => {
-    if (!record.bossId) return
-    setDeleteError(null)
-    setDeleting(true)
-    const start = periodStart(record)
-    try {
-      await hideBossFromPeriod(characterId, record.bossId, start, record.resetPeriod)
-      clearPeriodDraft(record)
-      setSelectedRecord(null)
-      await refreshBossQueries()
-    } catch {
-      setDeleteError('보스 삭제에 실패했습니다.')
-    } finally {
-      setDeleting(false)
-      setPendingDelete(null)
-    }
-  }
+  const seasonRecords: BossRecord[] = first.data?.seasonBosses ?? []
+  const monthBlocks = months.map((start, index) => ({
+    start,
+    records: (queries[index]?.data?.monthlyBosses ?? []).map((record) => ({ ...record, monthStart: start })),
+    clearMode: queries[index]?.data?.monthlyClearMode === true,
+  }))
+  // 수동 스케줄러 등록·수정·삭제 중단. 과거 저장 내역은 서버의 기존 조회 규칙으로 보존.
+  // 기존 BossSelectionModal과 선택 API는 재활성화 없이 보관.
 
   return (
     <section className={`${detailCard} flex flex-col gap-5 p-6`}>
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="text-[18px] font-bold">보스 컨텐츠</h2>
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => setSelecting(true)}
-            disabled={isLoading || isError || !anyCustomizable}
-            title={!anyCustomizable ? '이번 주·지난주와 해당 주가 포함된 달은 넥슨 스케줄러 기록으로 표시됩니다' : undefined}
-            className={`${controlButton} disabled:cursor-not-allowed disabled:opacity-40`}>
-            <img src={assets.imgManage} alt="" className="size-4" />
-            보스 선택
-          </button>
+          {/* 보스 선택 버튼 비활성화. 보스 목록은 실제 처치 기록에서 자동 구성. */}
           <button
             type="button"
             onClick={() => void handleSave()}
@@ -225,7 +165,6 @@ export default function BossContent({ characterId, date, weekStart: selectedWeek
         </div>
       </div>
       {saveError && <p role="alert" className="text-[13px] text-[var(--dash-danger)]">저장에 실패했습니다.</p>}
-      {deleteError && <p role="alert" className="text-[13px] text-[var(--dash-danger)]">{deleteError}</p>}
       {saveSuccess && !saveError && <p role="status" className="text-[13px] text-[var(--dash-success)]">저장 완료</p>}
 
       {isLoading ? (
@@ -242,33 +181,51 @@ export default function BossContent({ characterId, date, weekStart: selectedWeek
             title="주간 보스"
             counts={[countLabel(clearedCount(weeklyRecords.map((record) => record.isCompleted)), BOSS_LIMITS.WEEKLY)]}
             records={weeklyRecords}
+            emptySlots={first.data?.weeklyClearMode ? Math.max(0, 12 - weeklyRecords.length) : 0}
             onClickDetail={setSelectedRecord}
-            onDelete={(record) => canCustomize(record) ? () => setPendingDelete(record) : undefined}
           />
-          <BossGroup
-            title="월간 보스"
-            counts={monthBlocks.map((block) =>
-              countLabel(clearedCount(block.records.map((record) => record.isCompleted)), BOSS_LIMITS.MONTHLY, block.start))}
-            records={monthlyRecords}
-            onClickDetail={setSelectedRecord}
-            onDelete={(record) => canCustomize(record) ? () => setPendingDelete(record) : undefined}
-          />
+          {(seasonRecords.length > 0 || (first.data?.seasonCandidates?.length ?? 0) > 0) && (
+            <>
+              <BossGroup title="시즌 보스" counts={[`${seasonRecords.length}/1`]}
+                records={seasonRecords} emptySlots={Math.max(0, 1 - seasonRecords.length)}
+                onClickDetail={setSelectedRecord} />
+              {seasonRecords.length === 0 && <div className="flex flex-wrap gap-2">
+                {(first.data?.seasonCandidates ?? []).map((candidate) => (
+                  <button type="button" key={candidate.id}
+                    className="flex items-center gap-2 rounded-lg border border-[var(--dash-subtle-border)] bg-[var(--dash-subtle)] px-3 py-2 text-[12px]"
+                    aria-label={`${candidate.bossName} ${candidate.difficulty} 보상 보기`}
+                    onClick={() => setSelectedRecord({
+                      ...candidate, bossId: candidate.id, characterId, isCompleted: false,
+                      syncedAt: null,
+                    })}>
+                    {candidate.bossName}<DifficultyBadge difficulty={candidate.difficulty} />
+                  </button>
+                ))}
+              </div>}
+              <p className="text-[12px] text-[var(--dash-muted)]">힐데는 명의당 주 1회 클리어할 수 있습니다.</p>
+            </>
+          )}
+          <div className="flex items-center gap-[10px]">
+            <h3 className="text-[15px] font-bold">월간 보스</h3>
+            {monthBlocks.map((block) => (
+              <span key={block.start} className={countPill}>
+                {countLabel(clearedCount(block.records.map((record) => record.isCompleted)), BOSS_LIMITS.MONTHLY, block.start)}
+              </span>
+            ))}
+          </div>
+          {monthBlocks.map((block) => (
+            <BossGroup key={block.start} title="월간 보스" showHeading={false}
+              counts={[countLabel(clearedCount(block.records.map((record) => record.isCompleted)), BOSS_LIMITS.MONTHLY, block.start)]}
+              records={block.records} emptySlots={block.clearMode ? Math.max(0, 1 - block.records.length) : 0}
+              monthBadge={months.length > 1 ? monthLabel(block.start) : undefined}
+              onClickDetail={setSelectedRecord} />
+          ))}
         </>
-      )}
-
-      {selecting && (
-        <BossSelectionModal
-          characterId={characterId}
-          weeklyRecords={weeklyRecords}
-          weeklyCustomizable={weeklyCustomizable}
-          months={monthBlocks}
-          onClose={() => setSelecting(false)}
-          onSave={saveSelection}
-        />
       )}
 
       {selectedRecord && (
         <BossDropModal
+          readOnly={!selectedRecord.isCompleted}
           key={selectedKey}
           onClose={() => setSelectedRecord(null)}
           record={selectedRecord}
@@ -282,17 +239,7 @@ export default function BossContent({ characterId, date, weekStart: selectedWeek
           }}
         />
       )}
-      {pendingDelete && (
-        <ThemedConfirmDialog
-          title="보스 삭제"
-          confirmLabel="삭제"
-          busy={deleting}
-          onCancel={() => setPendingDelete(null)}
-          onConfirm={() => void deleteBoss(pendingDelete)}
-        >
-          {pendingDelete.bossName} 보스를 이 기간에서 삭제하시겠습니까? 해당 기간의 아이템·결정석 획득 내역도 삭제됩니다.
-        </ThemedConfirmDialog>
-      )}
+
     </section>
   )
 }

@@ -9,6 +9,7 @@ const progressItems = [
   { key: 'daily', label: '일일' },
   { key: 'weekly', label: '주간' },
   { key: 'weeklyBoss', label: '주보스' },
+  { key: 'seasonBoss', label: '시즌' },
   { key: 'monthlyBoss', label: '월보스' },
 ] as const
 const avatarColors = [
@@ -30,7 +31,7 @@ export default function CharacterSummaryCard({
   const { search } = useSelectedWeek()
   const assets = dashboardAssets[theme]
   const world = worlds.find(([name]) => name === character.worldName)
-  const nonTarget = progressItems.some(({ key }) => character[key].total === 0)
+  const nonTarget = progressItems.some(({ key }) => character[key]?.total === 0)
   return (
     <article
       className={`relative flex h-full flex-col gap-[23px] rounded-2xl border border-[var(--dash-border)] bg-[var(--dash-card)] p-[23px] shadow-[var(--dash-card-shadow)] backdrop-blur-[12px] ${nonTarget ? 'min-h-[383px]' : 'min-h-[366px]'}`}
@@ -73,8 +74,8 @@ export default function CharacterSummaryCard({
         <p className="py-8 text-center text-[13px] text-[var(--dash-muted)]">기록 없음</p>
       ) : (
         <div className="flex flex-col gap-[17px]">
-          {progressItems.map(({ key, label }) => {
-            const { completed, total } = character[key]
+          {progressItems.filter(({ key }) => character[key] != null).map(({ key, label }) => {
+            const { completed, total } = character[key]!
             return (
               <div key={key} className="flex items-center gap-3">
                 <span className="w-12 shrink-0 text-[13px] leading-[1.45] text-[var(--dash-muted)]">

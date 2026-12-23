@@ -12,28 +12,28 @@ async function policy(week: string, month = '2026-10-01') {
   return (await (await fetch(`${base}/boss?weeklyDate=${week}&monthlyDate=${month}`)).json()).data
 }
 
-describe('최근 두 주차 목업 계약', () => {
-  it('이번 주·지난주 잠금 및 지지난주 해제', async () => {
-    vi.setSystemTime(new Date('2026-10-15T03:00:00+09:00'))
-    expect((await policy('2026-10-15')).weeklyCustomizable).toBe(false)
-    expect((await policy('2026-10-08')).weeklyCustomizable).toBe(false)
-    expect((await policy('2026-10-01')).weeklyCustomizable).toBe(true)
+describe('클리어 전환 목 API 계약', () => {
+  it('고정 전환 경계 이전의 주간 목록과 월간 목록을 보존한다', async () => {
+    const past = await policy('2026-10-01')
+    expect(past.weeklyClearMode).toBe(false)
+    expect(past.monthlyClearMode).toBe(false)
+    expect(past.weeklyBosses.length).toBeGreaterThan(0)
+    expect(past.weeklyCustomizable).toBe(false)
   })
 
-  it('월을 걸친 주차의 월간 잠금과 다음 목요일 해제', async () => {
-    vi.setSystemTime(new Date('2026-10-01T03:00:00+09:00'))
-    expect((await policy('2026-09-24', '2026-09-01')).monthlyCustomizable).toBe(false)
-    vi.setSystemTime(new Date('2026-10-08T03:00:00+09:00'))
-    expect((await policy('2026-10-01', '2026-09-01')).monthlyCustomizable).toBe(true)
-    expect((await policy('2026-10-01')).monthlyCustomizable).toBe(false)
+  it('전환 이후 주간 7개와 시즌 힐데를 별도로 반환한다', async () => {
+    const current = await policy('2026-12-17', '2026-12-01')
+    expect(current.weeklyClearMode).toBe(true)
+    expect(current.monthlyClearMode).toBe(true)
+    expect(current.weeklyBosses).toHaveLength(7)
+    expect(current.seasonBosses[0].acquiredCrystalMeso).toBe(450_000_000)
   })
 
-  it('잠긴 기간의 직접 추가 요청 거절', async () => {
-    vi.setSystemTime(new Date('2026-10-15T03:00:00+09:00'))
+  it('수동 추가 API를 제공하지 않는다', async () => {
     const response = await fetch(`${base}/boss/selection`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ periodStart: '2026-10-08', resetPeriod: 'WEEKLY', bossIds: [5] }),
     })
-    expect(response.status).toBe(400)
+    expect(response.status).toBe(404)
   })
 })

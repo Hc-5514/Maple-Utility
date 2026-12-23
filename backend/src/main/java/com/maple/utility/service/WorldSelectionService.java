@@ -18,7 +18,7 @@ import com.maple.utility.repository.UserSelectedWorldRepository;
 public class WorldSelectionService {
 	private static final List<String> WORLDS = List.of(
 			"스카니아", "베라", "루나", "제니스", "크로아", "유니온", "엘리시움",
-			"이노시스", "레드", "오로라", "아케인", "노바", "에오스", "헬리오스");
+			"이노시스", "레드", "오로라", "아케인", "노바", "에오스", "헬리오스", "챌린저스", "챌린저스2", "챌린저스3", "챌린저스4");
 	private final UserRepository users;
 	private final UserSelectedWorldRepository selections;
 	private final DataPreferenceSourceService preferenceSources;

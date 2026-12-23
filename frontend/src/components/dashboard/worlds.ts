@@ -15,5 +15,9 @@ export const worlds = [
   ['노바', assets.imgWorldIcon11],
   ['에오스', assets.imgWorldIcon12],
   ['헬리오스', assets.imgWorldIcon13],
+  ['챌린저스', assets.imgWorldIcon],
+  ['챌린저스2', assets.imgWorldIcon],
+  ['챌린저스3', assets.imgWorldIcon],
+  ['챌린저스4', assets.imgWorldIcon],
 ] as const
 export const worldNames: string[] = worlds.map(([name]) => name)

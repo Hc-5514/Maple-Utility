@@ -70,6 +70,19 @@ public class SchedulerService {
 	private final SyncJobRepository syncJobRepository;
 	private final Clock clock;
 	private final SchedulerMonthlyFinalizationRepository monthlyFinalizations;
+	private BossClearPolicy clearPolicy;
+	private BossIncomeService incomeService;
+
+	@org.springframework.beans.factory.annotation.Autowired
+	public void configureClearRecords(BossClearPolicy clearPolicy, BossIncomeService incomeService) {
+		this.clearPolicy = clearPolicy;
+		this.incomeService = incomeService;
+	}
+
+	private boolean clearMode(LocalDate start, ResetPeriod period) {
+		return clearPolicy != null && clearPolicy.usesClears(start, period);
+	}
+
 
 	public SchedulerService(
 			CharacterRepository characterRepository,
@@ -139,10 +152,11 @@ public class SchedulerService {
 							character.getWorldName(),
 							new TaskSummary((int) daily.stream().filter(r -> r.getCompletedCount() == r.getTotalCount()).count(), daily.size()),
 							new TaskSummary((int) weekly.stream().filter(SchedulerWeeklyRecord::isCompleted).count(), weekly.size()),
-							bossSummary(weeklyBoss, WEEKLY_BOSS_LIMIT),
-							bossSummary(monthlyBoss, MONTHLY_BOSS_LIMIT),
+							summaryFor(ordinary(weeklyBoss, clearMode(weekStartDate, ResetPeriod.WEEKLY)), WEEKLY_BOSS_LIMIT, clearMode(weekStartDate, ResetPeriod.WEEKLY)),
+							summaryFor(monthlyBoss, MONTHLY_BOSS_LIMIT, clearMode(targetDate.withDayOfMonth(1), ResetPeriod.MONTHLY)),
 							!daily.isEmpty() || !weekly.isEmpty() || !weeklyBossByChar.getOrDefault(id, List.of()).isEmpty()
-									|| !weeklyBoss.isEmpty() || !monthlyBoss.isEmpty()
+									|| !weeklyBoss.isEmpty() || !monthlyBoss.isEmpty(),
+							seasonSummary(character, weeklyBoss, weekStartDate)
 					);
 				})
 				.toList();
@@ -166,7 +180,7 @@ public class SchedulerService {
 	}
 
 	public String summaryCacheKey(Long userId, LocalDate date) {
-		return "summary:v3:" + userId + ":" + dateOrToday(date);
+		return "summary:v4:" + userId + ":" + dateOrToday(date);
 	}
 
 	private LocalDateTime latestCompletedAt(Long userId) {
@@ -192,7 +206,7 @@ public class SchedulerService {
 				.toList();
 	}
 
-	@Cacheable(cacheNames = RedisCacheNames.SCHEDULER, key = "'boss:v3:' + #userId + ':' + #characterId + ':' + #weeklyDate + ':' + #monthlyDate + ':' + #legacyDate + ':' + #root.target.today()")
+	@Cacheable(cacheNames = RedisCacheNames.SCHEDULER, key = "'boss:v4:' + #userId + ':' + #characterId + ':' + #weeklyDate + ':' + #monthlyDate + ':' + #legacyDate + ':' + #root.target.today()")
 	@Transactional(readOnly = true)
 	public SchedulerBossDetailResponse getBoss(
 			Long userId,
@@ -204,12 +218,17 @@ public class SchedulerService {
 		MapleCharacter character = findCharacter(userId, characterId);
 		LocalDate weeklyTargetDate = dateOrToday(weeklyDate != null ? weeklyDate : legacyDate);
 		LocalDate monthlyTargetDate = dateOrToday(monthlyDate != null ? monthlyDate : legacyDate);
+		LocalDate week = periodStart(weeklyTargetDate, ResetPeriod.WEEKLY);
+		boolean weeklyClear = clearMode(week, ResetPeriod.WEEKLY);
+		boolean monthlyClear = clearMode(periodStart(monthlyTargetDate, ResetPeriod.MONTHLY), ResetPeriod.MONTHLY);
+		List<SchedulerBossResponse> weekly = bossResponsesForPeriod(character, weeklyTargetDate, ResetPeriod.WEEKLY);
 		return new SchedulerBossDetailResponse(
-				bossResponsesForPeriod(character, weeklyTargetDate, ResetPeriod.WEEKLY),
+				ordinary(weekly, weeklyClear),
 				bossResponsesForPeriod(character, monthlyTargetDate, ResetPeriod.MONTHLY),
-				isCustomizable(periodStart(weeklyTargetDate, ResetPeriod.WEEKLY), ResetPeriod.WEEKLY),
-				isCustomizable(periodStart(monthlyTargetDate, ResetPeriod.MONTHLY), ResetPeriod.MONTHLY)
-		);
+				false, false, weeklyClear, monthlyClear,
+				weeklyClear ? seasonal(weekly) : List.of(),
+				weeklyClear ? seasonCandidates(character, week).stream().map(BossCandidateResponse::from).toList() : List.of());
+
 	}
 
 	@Transactional(readOnly = true)
@@ -315,6 +334,43 @@ public class SchedulerService {
 				.toList();
 	}
 
+	/** 이전 기간은 기존 목록·카운트를 유지하고 전환 후에만 시즌 보스 분리. */
+	private List<SchedulerBossResponse> ordinary(List<SchedulerBossResponse> rows, boolean clear) {
+		return clear ? rows.stream().filter(r -> r.seasonNumber() == null).toList() : rows;
+	}
+
+	private List<SchedulerBossResponse> seasonal(List<SchedulerBossResponse> rows) {
+		return rows.stream().filter(r -> r.seasonNumber() != null).toList();
+	}
+
+	private TaskSummary summaryFor(List<SchedulerBossResponse> rows, int limit, boolean clear) {
+		return clear ? new TaskSummary((int) rows.stream().filter(SchedulerBossResponse::isCompleted).count(), limit)
+				: bossSummary(rows, limit);
+	}
+
+	private TaskSummary seasonSummary(MapleCharacter character, List<SchedulerBossResponse> rows, LocalDate start) {
+		if (!clearMode(start, ResetPeriod.WEEKLY)) return null;
+		List<SchedulerBossResponse> seasonal = seasonal(rows);
+		if (seasonal.isEmpty() && seasonCandidates(character, start).isEmpty()) return null;
+		return new TaskSummary((int) seasonal.stream().filter(SchedulerBossResponse::isCompleted).count(), 1);
+	}
+
+	private boolean challengers(MapleCharacter character) {
+		return Set.of("챌린저스", "챌린저스2", "챌린저스3", "챌린저스4").contains(character.getWorldName() == null ? "" : character.getWorldName());
+	}
+
+	private List<BossMaster> seasonCandidates(MapleCharacter character, LocalDate start) {
+		if (!challengers(character)) return List.of();
+		return bossMasterRepository.findByResetPeriodAndActiveTrueOrderBySortOrderAsc(ResetPeriod.WEEKLY).stream()
+				.filter(b -> b.getSeasonNumber() != null && inSeason(b, start.plusDays(6), start))
+				.toList();
+	}
+
+	private boolean inSeason(BossMaster boss, LocalDate end, LocalDate start) {
+		return boss.getSeasonStart() != null && boss.getSeasonEnd() != null
+				&& !end.isBefore(boss.getSeasonStart()) && !start.isAfter(boss.getSeasonEnd());
+	}
+
 	private int selectionLimit(ResetPeriod resetPeriod) {
 		return resetPeriod == ResetPeriod.WEEKLY ? WEEKLY_BOSS_LIMIT : MONTHLY_BOSS_LIMIT;
 	}
@@ -408,16 +464,28 @@ public class SchedulerService {
 
 	private List<SchedulerBossResponse> bossResponsesForPeriod(
 			MapleCharacter character, LocalDate date, ResetPeriod resetPeriod, List<SchedulerBossRecord> snapshots) {
-		LocalDate cutoff = resetPeriod == ResetPeriod.MONTHLY ? periodStart(date, resetPeriod).plusMonths(1).minusDays(1) : date;
+		LocalDate cutoff = resetPeriod == ResetPeriod.MONTHLY ? periodStart(date, resetPeriod).plusMonths(1).minusDays(1)
+				: periodStart(date, resetPeriod).plusDays(6);
 		return bossResponsesForPeriod(character, date, resetPeriod, snapshots, cutoff);
 	}
 
 	private List<SchedulerBossResponse> bossResponsesForPeriod(MapleCharacter character, LocalDate date,
 			ResetPeriod resetPeriod, List<SchedulerBossRecord> snapshots, LocalDate cutoff) {
 		LocalDate start = periodStart(date, resetPeriod);
+		boolean clear = clearMode(start, resetPeriod);
+		if (clear) {
+			LocalDate end = resetPeriod == ResetPeriod.WEEKLY ? start.plusDays(6) : start.plusMonths(1).minusDays(1);
+			// 기존 수동 행이 최신 자동 행을 가리지 않도록 DB 조회부터 분리.
+			snapshots = bossRecordRepository.findLatestAutomatic(character.getId(), start, end.isBefore(cutoff) ? end : cutoff, resetPeriod);
+		}
 		Map<Long, SchedulerBossResponse> records = new LinkedHashMap<>();
 		Map<Long, BossMaster> bosses = new LinkedHashMap<>();
 		for (SchedulerBossRecord record : snapshots) {
+			BossMaster boss = record.getBoss();
+			// 정규 시즌 종료 후 재오픈한 메이린 미션은 원래 시즌 주머니 보상 집계에서 제외.
+			if (clear && boss.getSeasonNumber() != null && !inSeason(boss, record.getRecordDate(), record.getRecordDate())) {
+				continue;
+			}
 			records.put(record.getBoss().getId(), SchedulerBossResponse.from(record));
 			bosses.put(record.getBoss().getId(), record.getBoss());
 		}
@@ -434,12 +502,12 @@ public class SchedulerService {
 							snapshot.recordDate(), boss.getId(), boss.getBossName(), boss.getDifficulty().name(), boss.getBossImage(),
 							boss.getCrystalPrice(), resetPeriod.name(), row.completed(), snapshot.finalizedAt(), boss.getCrystalPrice()));
 				}
-				for (var manual : bossRecordRepository.findManualMonthly(character.getId(), start, cutoff)) {
+				if (!clear) for (var manual : bossRecordRepository.findManualMonthly(character.getId(), start, cutoff)) {
 					bosses.put(manual.getBoss().getId(), manual.getBoss()); records.put(manual.getBoss().getId(), SchedulerBossResponse.from(manual));
 				}
 			}
 		}
-		for (BossPeriodSelection selection : bossPeriodSelectionRepository
+		if (!clear) for (BossPeriodSelection selection : bossPeriodSelectionRepository
 				.findByCharacter_IdAndPeriodStartAndResetPeriod(character.getId(), start, resetPeriod)) {
 			Long bossId = selection.getBoss().getId();
 			if (!selection.isVisible()) {
@@ -466,8 +534,15 @@ public class SchedulerService {
 		Map<Long, BossPeriodEntry> periodEntries = entries;
 		Set<Long> crystalEntryIds = entriesWithCrystal;
 		return records.values().stream()
-				.map(record -> record.withAcquiredCrystalMeso(acquiredCrystalMeso(
-						record, bosses.get(record.bossId()), periodEntries.get(record.bossId()), crystalEntryIds)))
+				.filter(record -> !clear || record.isCompleted())
+				.map(record -> new SchedulerBossResponse(record.characterId(), record.characterName(), record.recordDate(),
+						record.bossId(), record.bossName(), record.difficulty(), record.bossImage(), record.crystalPrice(),
+						record.resetPeriod(), record.isCompleted(), record.syncedAt(), record.acquiredCrystalMeso(),
+						bosses.get(record.bossId()).getSeasonNumber()))
+				.map(record -> record.withAcquiredCrystalMeso(clear && incomeService != null
+						&& (bosses.get(record.bossId()).getSeasonNumber() != null || periodEntries.get(record.bossId()) == null)
+						? incomeService.income(character.getId(), bosses.get(record.bossId()), start, periodEntries.get(record.bossId()), record.isCompleted())
+						: acquiredCrystalMeso(record, bosses.get(record.bossId()), periodEntries.get(record.bossId()), crystalEntryIds)))
 				.sorted(Comparator.comparingInt((SchedulerBossResponse record) -> bosses.get(record.bossId()).getSortOrder())
 					.thenComparing(SchedulerBossResponse::bossId))
 				.toList();

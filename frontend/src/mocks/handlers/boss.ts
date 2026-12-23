@@ -51,7 +51,8 @@ export const bossHandlers = [
           quantity: edit.quantity,
           detailItem: edit.acquired && item.dropItem.detailOptions.includes(edit.detailItem ?? '') ? edit.detailItem ?? null : null,
           // 결정 메소는 서버가 결정 가격 / 인원수로 계산
-          mesoAmount: item.dropItem.itemKind === 'CRYSTAL' && crystalPrice > 0
+          mesoAmount: item.dropItem.itemKind === 'MESO_POUCH' ? edit.quantity * 10_000_000
+            : item.dropItem.itemKind === 'CRYSTAL' && crystalPrice > 0
             ? Math.floor(crystalPrice / body.partySize)
             : null,
         } : { ...item, acquired: false, detailItem: null }

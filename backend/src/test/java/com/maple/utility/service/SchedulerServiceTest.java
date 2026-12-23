@@ -213,7 +213,7 @@ class SchedulerServiceTest {
 	void summaryCacheKeyNormalizesTodayAndSeparatesUsersAndDates() {
 		assertThat(schedulerService.summaryCacheKey(1L, null))
 				.isEqualTo(schedulerService.summaryCacheKey(1L, LocalDate.now(CLOCK)))
-				.isEqualTo("summary:v3:1:2026-07-14");
+				.isEqualTo("summary:v4:1:2026-07-14");
 		assertThat(schedulerService.summaryCacheKey(2L, null)).isNotEqualTo(schedulerService.summaryCacheKey(1L, null));
 		assertThat(schedulerService.summaryCacheKey(1L, LocalDate.of(2026, 7, 13)))
 				.isNotEqualTo(schedulerService.summaryCacheKey(1L, null));
@@ -595,7 +595,7 @@ class SchedulerServiceTest {
 	}
 
 	@Test
-	void bossDetailReportsCustomizablePeriods() {
+	void bossDetailDisablesCustomizationForAllPeriods() {
 		MapleCharacter character = character(user());
 		when(characterRepository.findByIdAndUserId(10L, 1L)).thenReturn(Optional.of(character));
 		when(bossRecordRepository.findLatestByCharacterIdAndRecordDateBetweenAndResetPeriod(any(), any(), any(), any())).thenReturn(List.of());
@@ -607,10 +607,10 @@ class SchedulerServiceTest {
 
 		assertThat(recent.weeklyCustomizable()).isFalse();
 		assertThat(recent.monthlyCustomizable()).isFalse();
-		assertThat(overlapping.weeklyCustomizable()).isTrue();
+		assertThat(overlapping.weeklyCustomizable()).isFalse();
 		// 최근 두 주차는 7월에만 포함되므로 6월 잠금 해제
-		assertThat(overlapping.monthlyCustomizable()).isTrue();
-		assertThat(older.monthlyCustomizable()).isTrue();
+		assertThat(overlapping.monthlyCustomizable()).isFalse();
+		assertThat(older.monthlyCustomizable()).isFalse();
 	}
 
 	@Test

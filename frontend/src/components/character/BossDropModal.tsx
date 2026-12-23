@@ -8,6 +8,7 @@ import { useBossPeriod } from '../../hooks/useCharacterDetail'
 import type { BossPeriod, BossPeriodDraft, SchedulerBossRecord } from '../../types'
 
 interface Props {
+  readOnly?: boolean
   onClose: () => void
   record: SchedulerBossRecord
   characterId: number
@@ -99,14 +100,14 @@ function CrystalAmount({ amount, unknownPrice, maxAmount, onCommit }: {
 }
 
 export default function BossDropModal({
-  onClose, record, characterId, periodStart, draft, onLoaded, onChange,
+  readOnly = false, onClose, record, characterId, periodStart, draft, onLoaded, onChange,
 }: Props) {
   const { data, isLoading, isError } = useBossPeriod(characterId, record.bossId ?? 0, periodStart)
   const snapshot = useRef(draft)
 
   useEffect(() => {
-    if (data) onLoaded(data)
-  }, [data, onLoaded])
+    if (data && !readOnly) onLoaded(data)
+  }, [data, onLoaded, readOnly])
 
   const period = draft ?? (data ? { ...data, dirty: false } : undefined)
 
@@ -157,11 +158,13 @@ export default function BossDropModal({
   }
 
   const changeItem = (itemId: number, values: Partial<BossPeriod['items'][number]>) => {
-    if (!period) return
+    if (!period || readOnly) return
     onChange({
       ...period,
       dirty: true,
-      items: period.items.map((item) => item.dropItem.id === itemId ? { ...item, ...values } : item),
+      items: period.items.map((item) => item.dropItem.id === itemId
+        ? { ...item, ...values, ...(item.dropItem.itemKind === 'MESO_POUCH'
+          ? { mesoAmount: (values.quantity ?? item.quantity) * 10_000_000 } : {}) } : item),
     })
   }
 
@@ -178,7 +181,7 @@ export default function BossDropModal({
             취소
           </button>
           <button type="button" onClick={onClose} className={dialogConfirm}>
-            저장
+            {readOnly ? '닫기' : '저장'}
           </button>
         </>
       }
@@ -189,6 +192,10 @@ export default function BossDropModal({
           <p className="truncate text-[18px] font-bold">{record.bossName}</p>
           {record.difficulty && <DifficultyBadge difficulty={record.difficulty} />}
         </div>
+        {period?.maxPartySize === 1 || record.seasonNumber != null ? (
+          <span className="ml-auto text-[13px] text-[var(--dash-muted)]">1인 전용</span>
+        ) : (
+          <>
         <span className="ml-auto text-[13px] text-[var(--dash-muted)]">파티 인원</span>
         <PeriodMenu
           compact
@@ -198,6 +205,8 @@ export default function BossDropModal({
             .map((size) => ({ value: String(size), label: `${size}명` }))}
           onChange={(value) => changePartySize(Number(value))}
         />
+          </>
+        )}
       </div>
 
       {isLoading ? (
@@ -208,6 +217,7 @@ export default function BossDropModal({
         <p className="text-[14px] text-[var(--dash-muted)]">드랍 아이템 정보 없음</p>
       ) : (
         // 첫 행 위 구분선은 첫 행의 border-t(스크롤 여백과 같은 폭), 마지막 행 아래는 다이얼로그 공용 구분선(음수 마진으로 행 간격과 동일하게 보정)
+        <fieldset disabled={readOnly} className="min-w-0">
         <ul
           ref={list}
           className={`dialog-scroll -mb-[9px] max-h-[512px] overflow-y-auto ${scrolls ? 'pr-[14px]' : ''}`}
@@ -221,14 +231,17 @@ export default function BossDropModal({
                   <span className="text-[11px] text-[var(--dash-extreme)]">가격 미확인</span>
                 )}
               </div>
-              {item.dropItem.itemKind === 'FIXED' && (
+              {(item.dropItem.itemKind === 'FIXED' || item.dropItem.itemKind === 'MESO_POUCH') && (
                 <div className="ml-auto flex items-center gap-3 text-[12px] text-[var(--dash-muted)]">
+                  {item.dropItem.itemKind === 'MESO_POUCH' && (
+                    <span className="whitespace-nowrap text-[13px] [font-family:Inter,sans-serif]">{(item.quantity * 10_000_000).toLocaleString()} 메소</span>
+                  )}
                   수량
                   <PeriodMenu
                     compact
                     label={`${item.dropItem.itemName} 수량`}
                     value={String(item.quantity)}
-                    options={Array.from({ length: Math.max(item.dropItem.defaultQuantity, item.quantity) }, (_, index) => index + 1)
+                    options={Array.from({ length: item.dropItem.itemKind === 'MESO_POUCH' ? item.dropItem.defaultQuantity : Math.max(item.dropItem.defaultQuantity, item.quantity) }, (_, index) => index + 1)
                       .map((count) => ({ value: String(count), label: String(count) }))}
                     onChange={(value) => changeItem(item.dropItem.id, { quantity: Number(value) })}
                   />
@@ -259,7 +272,8 @@ export default function BossDropModal({
               )}
               <span className={(item.dropItem.itemKind === 'RANDOM' || item.dropItem.itemKind === 'LUCKY') && !(item.acquired && item.dropItem.detailOptions.length > 0) ? 'ml-auto' : ''}>
                 <ThemedCheckbox
-                  checked={item.acquired}
+                  disabled={readOnly}
+                  checked={!readOnly && item.acquired}
                   onChange={(acquired) => changeItem(item.dropItem.id, acquired ? { acquired } : { acquired, detailItem: null })}
                   label={`${item.dropItem.itemName} 획득 여부`}
                 />
@@ -267,6 +281,7 @@ export default function BossDropModal({
             </li>
           ))}
         </ul>
+        </fieldset>
       )}
     </ThemedDialog>
   )

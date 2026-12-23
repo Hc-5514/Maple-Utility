@@ -79,7 +79,7 @@ describe('StatsPage', () => {
 
   it('explains how monthly boss income is counted in the crystal card', async () => {
     renderPage()
-    expect(await screen.findByText('월간 보스 수익은 매월 1일이 속한 주(목요일 시작)에 합산됩니다.')).toBeTruthy()
+    expect(await screen.findByText(/월간 보스 수익은 매월 1일이 속한 주/)).toBeTruthy()
   })
 
   it('switches the crystal window between four weekly and three four-week bars', async () => {

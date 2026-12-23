@@ -17,6 +17,7 @@ interface Props {
 export default function BossCard({ record, onClickDetail, onDelete, badge }: Props) {
   const assets = characterAssets[useThemeStore().theme]
   // 처치 보스는 백엔드가 계산한 결정 가격/인원수, 미처치 보스는 0 메소
+  const seasonal = record.seasonNumber != null
   const meso = record.isCompleted ? record.acquiredCrystalMeso ?? record.crystalPrice ?? 0 : 0
   // 드랍 아이템은 처치한 보스에만 존재하므로 미처치 카드는 상호작용 없음
   const detailProps = record.isCompleted
@@ -25,7 +26,7 @@ export default function BossCard({ record, onClickDetail, onDelete, badge }: Pro
         tabIndex: 0,
         'aria-label': `${record.bossName} 드랍 아이템`,
         onClick: onClickDetail,
-        onKeyDown: (e: KeyboardEvent) => { if (e.key === 'Enter') onClickDetail() },
+        onKeyDown: (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClickDetail() } },
       }
     : {}
   return (
@@ -66,8 +67,8 @@ export default function BossCard({ record, onClickDetail, onDelete, badge }: Pro
           <span className="text-[15px] text-[var(--dash-muted)]">
             {meso > 0 || !record.isCompleted
               ? `${meso.toLocaleString()} 메소`
-              : record.acquiredCrystalMeso === 0 && (record.crystalPrice ?? 0) > 0
-                ? '결정 미획득'
+              : record.acquiredCrystalMeso === 0 && ((record.crystalPrice ?? 0) > 0 || seasonal)
+                ? (seasonal ? '주머니 미획득' : '결정 미획득')
                 : '가격 미확인'}
           </span>
         </div>
