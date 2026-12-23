@@ -349,7 +349,7 @@ public class SchedulerService {
 	}
 
 	private TaskSummary seasonSummary(MapleCharacter character, List<SchedulerBossResponse> rows, LocalDate start) {
-		if (!clearMode(start, ResetPeriod.WEEKLY) || !challengers(character)) return null;
+		if (!clearMode(start, ResetPeriod.WEEKLY)) return null;
 		List<SchedulerBossResponse> seasonal = seasonal(rows);
 		if (seasonal.isEmpty() && seasonCandidates(character, start).isEmpty()) return null;
 		return new TaskSummary((int) seasonal.stream().filter(SchedulerBossResponse::isCompleted).count(), 1);
@@ -362,9 +362,13 @@ public class SchedulerService {
 	private List<BossMaster> seasonCandidates(MapleCharacter character, LocalDate start) {
 		if (!challengers(character)) return List.of();
 		return bossMasterRepository.findByResetPeriodAndActiveTrueOrderBySortOrderAsc(ResetPeriod.WEEKLY).stream()
-				.filter(b -> b.getSeasonNumber() != null && b.getSeasonStart() != null && b.getSeasonEnd() != null)
-				.filter(b -> !start.plusDays(6).isBefore(b.getSeasonStart()) && !start.isAfter(b.getSeasonEnd()))
+				.filter(b -> b.getSeasonNumber() != null && inSeason(b, start.plusDays(6), start))
 				.toList();
+	}
+
+	private boolean inSeason(BossMaster boss, LocalDate end, LocalDate start) {
+		return boss.getSeasonStart() != null && boss.getSeasonEnd() != null
+				&& !end.isBefore(boss.getSeasonStart()) && !start.isAfter(boss.getSeasonEnd());
 	}
 
 	private int selectionLimit(ResetPeriod resetPeriod) {
@@ -477,6 +481,11 @@ public class SchedulerService {
 		Map<Long, SchedulerBossResponse> records = new LinkedHashMap<>();
 		Map<Long, BossMaster> bosses = new LinkedHashMap<>();
 		for (SchedulerBossRecord record : snapshots) {
+			BossMaster boss = record.getBoss();
+			// 정규 시즌 종료 후 재오픈한 메이린 미션은 원래 시즌 주머니 보상 집계에서 제외.
+			if (clear && boss.getSeasonNumber() != null && !inSeason(boss, record.getRecordDate(), record.getRecordDate())) {
+				continue;
+			}
 			records.put(record.getBoss().getId(), SchedulerBossResponse.from(record));
 			bosses.put(record.getBoss().getId(), record.getBoss());
 		}
