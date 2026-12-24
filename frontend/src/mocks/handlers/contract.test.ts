@@ -7,6 +7,7 @@ import { statsHandlers } from './stats'
 import { authHandlers } from './auth'
 import { apiKeyHandlers } from './apiKey'
 import { previewBossRecords, previewPartySize, previewWeekStart, resetPreviewPeriods, getPreviewPeriod, savePreviewPeriod } from '../fixtures/nexonPreview'
+import { isLuckyItem } from '../fixtures/statsItemPolicy'
 import previewFixture from '../fixtures/nexonPreview.json'
 
 const server = setupServer(
@@ -186,15 +187,19 @@ describe('Nexon preview contracts', () => {
     expect(singleDate.content.every((item: { periodStart: string; periodEnd: string }) => item.periodStart <= '2026-10-07' && item.periodEnd >= '2026-10-07')).toBe(true)
     expect((await fetch(`${base}&size=11`)).status).toBe(400)
   })
-  it('filters the approved lucky catalog, soul ethers and only two ring results', async () => {
+  it('filters lucky items, keeping only fourth-stage soul ether and the two approved ring results', async () => {
     const base = 'http://localhost/api/v1/stats/boss-items?dateFrom=2026-11-05&dateTo=2026-11-11&size=30'
     const all = (await (await fetch(base)).json()).data
     const lucky = (await (await fetch(`${base}&itemKind=LUCKY`)).json()).data
-    expect(lucky.totalElements).toBe(13)
+    expect(lucky.totalElements).toBe(10)
     expect(lucky.totalElements).toBeLessThan(all.totalElements)
     for (const stage of [1, 2, 3, 4]) {
-      expect(lucky.content.some((item: { itemName: string }) => item.itemName === `${stage}단계 소울 에테르`)).toBe(true)
+      const itemName = `${stage}단계 소울 에테르`
+      expect(all.content.some((item: { itemName: string }) => item.itemName === itemName)).toBe(true)
+      expect(lucky.content.some((item: { itemName: string }) => item.itemName === itemName)).toBe(stage === 4)
     }
+    expect(isLuckyItem('힐데의 칠흑 장신구 상자', '마력이 깃든 안대')).toBe(true)
+    expect(isLuckyItem('힐데의 찬란한 칠흑 장신구 상자', '창세의 뱃지')).toBe(true)
     const rings = lucky.content.filter((item: { itemName: string }) => item.itemName.includes('보스 반지 상자'))
     expect(rings).toHaveLength(2)
     expect(new Set(rings.map((item: { detailItem: string }) => item.detailItem)))

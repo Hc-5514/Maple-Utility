@@ -67,6 +67,25 @@ class LuckyItemPeriodMigrationTest {
 		}
 	}
 
+	@Test
+	void excludesLowerSoulEthersAndKeepsOtherCatalogEntries() throws Exception {
+		try (var db = new SyncJobRepositoryTest.Database("30")) {
+			String catalog = "SELECT id, item_name, item_kind FROM boss_drop_items WHERE ";
+			String lowerEthers = "item_name IN ('1단계 소울 에테르', '2단계 소울 에테르', '3단계 소울 에테르')";
+			var before = db.jdbc.queryForList(catalog + "NOT (" + lowerEthers + ") ORDER BY id");
+
+			db.migrate("31");
+
+			assertThat(db.jdbc.queryForList(catalog + lowerEthers))
+					.isNotEmpty().allSatisfy(row -> assertThat(row.get("item_kind")).isEqualTo("RANDOM"));
+			assertThat(db.jdbc.queryForList(catalog + "NOT (" + lowerEthers + ") ORDER BY id")).isEqualTo(before);
+			assertThat(db.jdbc.queryForList("""
+					SELECT item_kind FROM boss_drop_items
+					WHERE item_name IN ('4단계 소울 에테르', '힐데의 칠흑 장신구 상자', '힐데의 찬란한 칠흑 장신구 상자')
+					""", String.class)).containsExactly("LUCKY", "LUCKY", "LUCKY", "LUCKY", "LUCKY", "LUCKY");
+		}
+	}
+
 	private Long boss(SyncJobRepositoryTest.Database db, String name, String difficulty) {
 		return db.jdbc.queryForObject("SELECT id FROM boss_master WHERE boss_name = ? AND difficulty = ?", Long.class, name, difficulty);
 	}
