@@ -49,7 +49,9 @@ public class BossIncomeService {
 		return acquisitions.findByPeriodEntry_IdOrderByIdAsc(entry.getId()).stream()
 				.collect(java.util.stream.Collectors.toMap(a -> a.getBossDropItem().getId(), a -> a, (first, second) -> first))
 				.values().stream().mapToLong(a -> switch (a.getBossDropItem().getItemKind()) {
-					case CRYSTAL -> entry.effectiveCrystalPrice(boss.getCrystalPrice()) / entry.getPartySize();
+					case CRYSTAL -> entry.usesSavedCrystalAmount()
+						? java.util.Objects.requireNonNullElse(a.getMesoAmount(), 0L)
+						: entry.effectiveCrystalPrice(boss.getCrystalPrice()) / entry.getPartySize();
 					case MESO_POUCH -> a.getQuantity() * POUCH_UNIT_MESO;
 					default -> 0L;
 				}).sum();

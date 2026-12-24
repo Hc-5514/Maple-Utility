@@ -140,9 +140,16 @@ class SchedulerMonthlyFinalizationServiceTest {
 	}
 	@Test void failedSnapshotRollsBackAndRetriesWithoutLosingProgress() {
 		when(nexon.getCharacterSchedulerForDateStrict(10L,"ocid",END,NexonRequestMode.REALTIME)).thenReturn(new NexonSchedulerResponse(END,List.of(),List.of(),List.of()));
-		doThrow(new IllegalStateException("storage")).when(records).finish(TARGET,List.of(),NOW);
+		var crystalHistory = mock(BossCrystalHistoryService.class);
+		service.configureCrystalHistory(crystalHistory);
+		doThrow(new IllegalStateException("storage")).when(crystalHistory)
+				.saveForPeriod(character, TARGET.monthStartDate(), ResetPeriod.MONTHLY);
 		assertThat(run()).containsExactly(true);
-		var order=inOrder(manager,records); order.verify(manager).rollback(status); order.verify(records).retry(1,"FINALIZATION_FAILED",true,NOW);
+		var order=inOrder(manager,records,crystalHistory);
+		order.verify(records).finish(TARGET,List.of(),NOW);
+		order.verify(crystalHistory).saveForPeriod(character, TARGET.monthStartDate(), ResetPeriod.MONTHLY);
+		order.verify(manager).rollback(status);
+		order.verify(records).retry(1,"FINALIZATION_FAILED",true,NOW);
 	}
 	@Test void retryStorageFailureStillAdvancesEveryFrozenTarget() {
 		when(nexon.getCharacterSchedulerForDateStrict(10L,"ocid",END,NexonRequestMode.REALTIME)).thenThrow(new IllegalStateException("network"));

@@ -387,7 +387,7 @@ class BossDropServiceTest {
 	}
 
 	@Test
-	void savePeriodTreatsBaseCrystalPriceAsNoOverride() {
+	void savePeriodSnapshotsBaseCrystalPrice() {
 		MapleCharacter character = character(user());
 		BossMaster boss = boss(20L);
 		ReflectionTestUtils.setField(boss, "crystalPrice", 48_900_000L);
@@ -406,8 +406,8 @@ class BossDropServiceTest {
 
 		var response = bossDropService.savePeriod(1L, 20L, request);
 
-		// 기본 가격과 같으면 수정 가격을 해제
-		assertThat(entry.getCrystalPrice()).isNull();
+		// 기본 가격도 저장 시점의 값으로 확정
+		assertThat(entry.getCrystalPrice()).isEqualTo(48_900_000L);
 		assertThat(response.crystalPrice()).isEqualTo(48_900_000L);
 		assertThat(response.items()).singleElement()
 				.satisfies(item -> assertThat(item.mesoAmount()).isEqualTo(24_450_000L));
@@ -428,7 +428,7 @@ class BossDropServiceTest {
 
 		var response = bossDropService.savePeriod(1L, 20L, request);
 
-		assertThat(entry.getCrystalPrice()).isNull();
+		assertThat(entry.getCrystalPrice()).isEqualTo(48_900_000L);
 		assertThat(response.crystalPrice()).isEqualTo(48_900_000L);
 	}
 
