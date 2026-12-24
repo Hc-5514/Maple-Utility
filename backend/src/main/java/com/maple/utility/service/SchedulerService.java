@@ -8,6 +8,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.TemporalAdjusters;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -32,6 +33,7 @@ import com.maple.utility.dto.response.SchedulerDailyResponse;
 import com.maple.utility.dto.response.SchedulerSummaryResponse;
 import com.maple.utility.dto.response.SchedulerWeeklyResponse;
 import com.maple.utility.dto.response.TaskSummary;
+import com.maple.utility.entity.BossItemKind;
 import com.maple.utility.entity.BossMaster;
 import com.maple.utility.entity.BossPeriodEntry;
 import com.maple.utility.entity.BossPeriodSelection;
@@ -526,13 +528,22 @@ public class SchedulerService {
 		if (records.values().stream().anyMatch(SchedulerBossResponse::isCompleted)) {
 			entries = bossPeriodEntryRepository.findByCharacter_IdAndPeriodStart(character.getId(), start).stream()
 					.collect(Collectors.toMap(entry -> entry.getBoss().getId(), entry -> entry, (first, second) -> first));
-			if (!entries.isEmpty()) {
-				entriesWithCrystal = new HashSet<>(bossItemAcquisitionRepository.findCrystalEntryIds(
-						entries.values().stream().map(BossPeriodEntry::getId).toList()));
+			var legacyIds = entries.values().stream().filter(entry -> !entry.usesSavedCrystalAmount())
+					.map(BossPeriodEntry::getId).toList();
+			if (!legacyIds.isEmpty()) {
+				entriesWithCrystal = new HashSet<>(bossItemAcquisitionRepository.findCrystalEntryIds(legacyIds));
 			}
 		}
 		Map<Long, BossPeriodEntry> periodEntries = entries;
 		Set<Long> crystalEntryIds = entriesWithCrystal;
+		var snapshotIds = entries.values().stream().filter(BossPeriodEntry::usesSavedCrystalAmount)
+				.map(BossPeriodEntry::getId).toList();
+		Map<Long, Long> savedAmounts = new HashMap<>();
+		if (!snapshotIds.isEmpty()) {
+			bossItemAcquisitionRepository.findByPeriodEntry_IdInAndBossDropItem_ItemKindOrderByIdAsc(snapshotIds, BossItemKind.CRYSTAL)
+					.forEach(item -> savedAmounts.putIfAbsent(item.getPeriodEntry().getId(),
+							java.util.Objects.requireNonNullElse(item.getMesoAmount(), 0L)));
+		}
 		return records.values().stream()
 				.filter(record -> !clear || record.isCompleted())
 				.map(record -> new SchedulerBossResponse(record.characterId(), record.characterName(), record.recordDate(),
@@ -542,7 +553,7 @@ public class SchedulerService {
 				.map(record -> record.withAcquiredCrystalMeso(clear && incomeService != null
 						&& (bosses.get(record.bossId()).getSeasonNumber() != null || periodEntries.get(record.bossId()) == null)
 						? incomeService.income(character.getId(), bosses.get(record.bossId()), start, periodEntries.get(record.bossId()), record.isCompleted())
-						: acquiredCrystalMeso(record, bosses.get(record.bossId()), periodEntries.get(record.bossId()), crystalEntryIds)))
+						: acquiredCrystalMeso(record, bosses.get(record.bossId()), periodEntries.get(record.bossId()), crystalEntryIds, savedAmounts)))
 				.sorted(Comparator.comparingInt((SchedulerBossResponse record) -> bosses.get(record.bossId()).getSortOrder())
 					.thenComparing(SchedulerBossResponse::bossId))
 				.toList();
@@ -550,14 +561,17 @@ public class SchedulerService {
 
 	/** 미처치는 0, 처치는 결정 가격 / 인원수, 결정 미획득이면 0. 기록이 없으면 1인 기준 결정 가격. */
 	private Long acquiredCrystalMeso(
-			SchedulerBossResponse record, BossMaster boss, BossPeriodEntry entry, Set<Long> crystalEntryIds) {
+			SchedulerBossResponse record, BossMaster boss, BossPeriodEntry entry, Set<Long> crystalEntryIds, Map<Long, Long> savedAmounts) {
 		if (!record.isCompleted()) {
 			return 0L;
 		}
 		if (entry == null) {
 			return boss.getCrystalPrice();
 		}
-		// 저장된 메소 값과 무관하게 결정 가격 / 인원수로 계산, 결정 획득을 해제한 기록은 0
+		if (entry.usesSavedCrystalAmount()) {
+			return savedAmounts.getOrDefault(entry.getId(), 0L);
+		}
+		// 이전 기록은 기존 가격 계산을 유지한다.
 		return crystalEntryIds.contains(entry.getId())
 				? entry.effectiveCrystalPrice(boss.getCrystalPrice()) / entry.getPartySize()
 				: 0L;

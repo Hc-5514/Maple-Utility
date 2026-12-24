@@ -22,6 +22,12 @@ public interface BossItemAcquisitionRepository extends JpaRepository<BossItemAcq
 			""")
 	List<Long> findCrystalEntryIds(@Param("entryIds") Collection<Long> entryIds);
 
+	List<BossItemAcquisition> findByPeriodEntry_IdInAndBossDropItem_ItemKindOrderByIdAsc(
+			Collection<Long> entryIds, com.maple.utility.entity.BossItemKind itemKind);
+
+	List<BossItemAcquisition> findByCharacter_IdAndBossDropItem_IdAndPeriodStartAndPeriodEntryIsNull(
+			Long characterId, Long itemId, LocalDate periodStart);
+
 	List<BossItemAcquisition> findByCharacter_IdAndBossDropItem_Boss_IdAndAcquiredDateBetween(
 			Long characterId, Long bossId, LocalDate startDate, LocalDate endDate);
 

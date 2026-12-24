@@ -39,6 +39,12 @@ public class SchedulerMonthlyFinalizationService {
 		this.transaction = new TransactionTemplate(manager); this.clock = clock;
 	}
 	private BossClearPolicy clearPolicy;
+	private BossCrystalHistoryService crystalHistory;
+
+	@org.springframework.beans.factory.annotation.Autowired
+	public void configureCrystalHistory(BossCrystalHistoryService crystalHistory) {
+		this.crystalHistory = crystalHistory;
+	}
 	@org.springframework.beans.factory.annotation.Autowired
 	public void configureClearPolicy(BossClearPolicy clearPolicy) { this.clearPolicy = clearPolicy; }
 	private boolean writableMonth(java.time.LocalDate month) {
@@ -110,6 +116,9 @@ public class SchedulerMonthlyFinalizationService {
 						throw new ApiException(HttpStatus.CONFLICT, "NEXON_HISTORY_SCOPE_CHANGED", "월말 조회 기간 변경");
 					}
 					records.finish(target, List.copyOf(snapshots), savedAt);
+					if (crystalHistory != null) {
+						crystalHistory.saveForPeriod(character, target.monthStartDate(), ResetPeriod.MONTHLY);
+					}
 					log.info("Monthly finalization completed. userId={}, characterId={}, date={}, bosses={}", userId, target.characterId(), target.recordDate(), snapshots.size());
 					return true;
 				});

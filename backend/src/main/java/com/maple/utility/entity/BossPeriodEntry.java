@@ -24,6 +24,12 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class BossPeriodEntry extends BaseTimeEntity {
 
+	public enum RewardSource { LEGACY, AUTO, MANUAL }
+
+	@Enumerated(EnumType.STRING)
+	@Column(name = "reward_source", nullable = false, length = 8)
+	private RewardSource rewardSource = RewardSource.LEGACY;
+
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
@@ -67,6 +73,17 @@ public class BossPeriodEntry extends BaseTimeEntity {
 		this.partySize = partySize;
 		this.crystalPrice = crystalPrice;
 		this.savedAt = LocalDateTime.now();
+	}
+
+	public void saveSnapshot(int partySize, long crystalPrice, RewardSource source, LocalDateTime savedAt) {
+		this.partySize = partySize;
+		this.crystalPrice = crystalPrice;
+		this.rewardSource = source;
+		this.savedAt = savedAt;
+	}
+
+	public boolean usesSavedCrystalAmount() {
+		return rewardSource != RewardSource.LEGACY;
 	}
 
 	/** 기록에 수정한 결정 가격이 있으면 그 값, 없으면 보스 기본 가격 */

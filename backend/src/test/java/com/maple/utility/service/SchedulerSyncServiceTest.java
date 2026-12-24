@@ -85,6 +85,8 @@ class SchedulerSyncServiceTest {
 
 	@Test
 	void syncCharactersCreatesSchedulerRecords() {
+		var crystalHistory = org.mockito.Mockito.mock(BossCrystalHistoryService.class);
+		schedulerSyncService.configureCrystalHistory(crystalHistory);
 		when(syncLock.tryAcquire(1L)).thenReturn(true);
 		User user = user();
 		MapleCharacter character = character(user);
@@ -109,6 +111,9 @@ class SchedulerSyncServiceTest {
 		when(bossRecordRepository.save(any(SchedulerBossRecord.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
 		schedulerSyncService.syncCharacters(1L, List.of(character));
+		var order = org.mockito.Mockito.inOrder(bossRecordRepository, crystalHistory);
+		order.verify(bossRecordRepository).save(any(SchedulerBossRecord.class));
+		order.verify(crystalHistory).saveForPeriod(character, LocalDate.parse("2026-07-09"), ResetPeriod.WEEKLY);
 
 		ArgumentCaptor<SchedulerDailyRecord> dailyCaptor = ArgumentCaptor.forClass(SchedulerDailyRecord.class);
 		ArgumentCaptor<SchedulerWeeklyRecord> weeklyCaptor = ArgumentCaptor.forClass(SchedulerWeeklyRecord.class);
