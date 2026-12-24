@@ -2,6 +2,7 @@ package com.maple.utility.service;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -28,6 +29,7 @@ import com.maple.utility.entity.BossItemDetailOptions;
 import com.maple.utility.entity.BossItemKind;
 import com.maple.utility.entity.BossMaster;
 import com.maple.utility.entity.BossPeriodEntry;
+import com.maple.utility.entity.BossPeriodEntry.RewardSource;
 import com.maple.utility.entity.ResetPeriod;
 import com.maple.utility.entity.MapleCharacter;
 import com.maple.utility.exception.ApiException;
@@ -167,15 +169,14 @@ public class BossDropService {
 				throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_DETAIL_ITEM", "상세 획득 아이템 오류");
 			}
 		}
+		characterRepository.lockForRewards(character.getId());
 		BossPeriodEntry entry = bossPeriodEntryRepository
 				.findByCharacter_IdAndBoss_IdAndPeriodStart(character.getId(), bossId, request.periodStart())
 				.orElseGet(() -> bossPeriodEntryRepository.save(BossPeriodEntry.create(
 						character, boss, request.periodStart(), request.partySize())));
-		// 기본 가격과 같은 값은 수정하지 않은 것으로 보고 NULL로 저장
-		Long crystalPriceOverride = request.crystalPrice() == null
-				|| request.crystalPrice() == boss.getCrystalPrice() ? null : request.crystalPrice();
-		entry.save(request.partySize(), crystalPriceOverride);
-		long crystalPrice = entry.effectiveCrystalPrice(boss.getCrystalPrice());
+		long crystalPrice = request.crystalPrice() == null
+				? boss.getCrystalPrice() : request.crystalPrice();
+		entry.saveSnapshot(request.partySize(), crystalPrice, RewardSource.MANUAL, LocalDateTime.now());
 		Map<Long, BossItemAcquisition> existing = new HashMap<>();
 		for (BossItemAcquisition acquisition : bossItemAcquisitionRepository.findByPeriodEntry_IdOrderByIdAsc(entry.getId())) {
 			BossItemAcquisition duplicate = existing.putIfAbsent(acquisition.getBossDropItem().getId(), acquisition);
@@ -233,10 +234,12 @@ public class BossDropService {
 					int quantity = saved != null ? saved.getQuantity()
 							: dropItem.getItemKind() == BossItemKind.MESO_POUCH ? dropItem.getDefaultQuantity()
 									: previous != null ? previous.getQuantity() : dropItem.getDefaultQuantity();
-					Long mesoAmount = dropItem.getItemKind() == BossItemKind.CRYSTAL
-							? crystalMeso(crystalPrice, partySize)
-							: dropItem.getItemKind() == BossItemKind.MESO_POUCH
-									? quantity * BossIncomeService.POUCH_UNIT_MESO : null;
+					Long mesoAmount = switch (dropItem.getItemKind()) {
+						case CRYSTAL -> saved != null && entry.usesSavedCrystalAmount()
+								? saved.getMesoAmount() : crystalMeso(crystalPrice, partySize);
+						case MESO_POUCH -> quantity * BossIncomeService.POUCH_UNIT_MESO;
+						default -> null;
+					};
 					// 저장 이력이 없는 기간은 결정과 메소 주머니를 기본 전량 획득 처리
 					boolean acquired = saved != null
 							|| (entry == null && (dropItem.getItemKind() == BossItemKind.CRYSTAL
@@ -279,12 +282,18 @@ public class BossDropService {
 		return BossItemAcquisitionResponse.from(bossItemAcquisitionRepository.save(acquisition));
 	}
 
+	@CacheEvict(cacheNames = RedisCacheNames.SCHEDULER, allEntries = true)
 	@Transactional
 	public void deleteAcquisition(Long userId, Long id) {
 		BossItemAcquisition acquisition = bossItemAcquisitionRepository.findByIdAndCharacter_User_Id(id, userId)
 				.orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "BOSS_ITEM_ACQUISITION_NOT_FOUND", "보스 드랍 획득 기록 없음"));
 		if (!acquisition.getCharacter().isFavorite()) {
 			throw new ApiException(HttpStatus.BAD_REQUEST, "CHARACTER_NOT_FAVORITE", "즐겨찾기 캐릭터 아님");
+		}
+		characterRepository.lockForRewards(acquisition.getCharacter().getId());
+		var entry = acquisition.getPeriodEntry();
+		if (entry != null && entry.getRewardSource() == RewardSource.AUTO) {
+			entry.saveSnapshot(entry.getPartySize(), entry.getCrystalPrice(), RewardSource.MANUAL, LocalDateTime.now());
 		}
 		bossItemAcquisitionRepository.delete(acquisition);
 	}

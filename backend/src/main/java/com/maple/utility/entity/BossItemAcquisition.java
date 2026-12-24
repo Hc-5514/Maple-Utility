@@ -97,6 +97,11 @@ public class BossItemAcquisition extends BaseTimeEntity {
 		}
 	}
 
+	public void attachToPeriod(BossPeriodEntry entry) {
+		this.periodEntry = entry;
+		assignPeriod(entry.getPeriodStart(), entry.getResetPeriod());
+	}
+
 	public void updateForPeriod(int quantity, Long mesoAmount, String detailItem) {
 		this.quantity = quantity;
 		this.mesoAmount = mesoAmount;

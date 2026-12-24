@@ -65,6 +65,14 @@ public class SchedulerSyncService {
 	}
 
 	private BossClearPolicy clearPolicy;
+	private BossCrystalHistoryService crystalHistory;
+
+	@org.springframework.beans.factory.annotation.Autowired
+	public void configureCrystalHistory(BossCrystalHistoryService crystalHistory) {
+		this.crystalHistory = crystalHistory;
+	}
+
+	private record ObservedBossPeriod(LocalDate date, ResetPeriod reset) {}
 
 	@org.springframework.beans.factory.annotation.Autowired
 	public void configureClearPolicy(BossClearPolicy clearPolicy) {
@@ -210,6 +218,7 @@ public class SchedulerSyncService {
 			LocalDateTime syncedAt
 	) {
 		Set<Long> registeredBossIds = new HashSet<>();
+		Set<ObservedBossPeriod> observedPeriods = new java.util.LinkedHashSet<>();
 		for (NexonSchedulerResponse.Boss source : bossRecords) {
 			if (source.recordDate() == null || !writableBossPeriod(source.recordDate(), source.resetPeriod())) {
 				continue;
@@ -222,6 +231,9 @@ public class SchedulerSyncService {
 				continue;
 			}
 			registeredBossIds.add(boss.getId());
+			LocalDate periodStart = source.resetPeriod() == ResetPeriod.MONTHLY ? source.recordDate().withDayOfMonth(1)
+					: SchedulerPeriodPolicy.weekStart(source.recordDate());
+			observedPeriods.add(new ObservedBossPeriod(periodStart, source.resetPeriod()));
 			SchedulerBossRecord record = bossRecordRepository
 					.findByCharacterIdAndBossIdAndRecordDate(character.getId(), boss.getId(), source.recordDate())
 					.orElseGet(() -> bossRecordRepository.save(SchedulerBossRecord.create(
@@ -240,5 +252,9 @@ public class SchedulerSyncService {
 				.stream().filter(record -> writableBossPeriod(record.getRecordDate(), record.getResetPeriod()))
 				.filter(record -> record.getResetPeriod() != ResetPeriod.MONTHLY || record.getSyncedAt() != null)
 				.filter(record -> !registeredBossIds.contains(record.getBoss().getId())).toList());
+		if (crystalHistory != null) {
+			observedPeriods.stream().sorted(java.util.Comparator.comparing(ObservedBossPeriod::date))
+					.forEach(period -> crystalHistory.saveForPeriod(character, period.date(), period.reset()));
+		}
 	}
 }
