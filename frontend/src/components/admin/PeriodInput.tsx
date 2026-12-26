@@ -27,7 +27,7 @@ export default function PeriodInput({
           if (input.current?.showPicker) input.current.showPicker()
           else input.current?.focus()
         }}
-        className={`${compact ? 'h-[38px] px-2 text-[13px]' : 'h-12 px-4 text-[14px]'} w-full rounded-[10px] border border-[var(--dash-border)] bg-[var(--dash-card)] text-left whitespace-nowrap text-[var(--dash-text)]`}
+        className={`${compact ? 'h-[38px] px-2 text-[13px]' : 'h-12 px-2 text-[14px] sm:px-4'} w-full rounded-[10px] border border-[var(--dash-border)] bg-[var(--dash-card)] text-left whitespace-nowrap text-[var(--dash-text)]`}
       >
         {start}
         {end ? ` ~ ${end}` : ''}

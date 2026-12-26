@@ -22,6 +22,7 @@ interface GlassSelectProps<T> {
   align?: 'left' | 'right'
   menuClassName?: string
   disabled?: boolean
+  compactOnMobile?: boolean
 }
 
 export default function GlassSelect<T extends string | number | null>({
@@ -38,6 +39,7 @@ export default function GlassSelect<T extends string | number | null>({
   align = 'left',
   menuClassName = '',
   disabled = false,
+  compactOnMobile = false,
 }: GlassSelectProps<T>) {
   const { theme } = useThemeStore()
   const assets = huntingAssets[theme]
@@ -220,7 +222,7 @@ export default function GlassSelect<T extends string | number | null>({
         }}
         className={
           field
-            ? `flex w-full items-center rounded-[10px] border text-left leading-5 disabled:opacity-50 ${variant === 'cell' ? 'h-[38px] gap-1 px-2 text-[13px]' : 'h-12 gap-3 px-4 text-[14px]'} ${triggerTone}`
+            ? `flex w-full items-center rounded-[10px] border text-left leading-5 disabled:opacity-50 ${variant === 'cell' ? 'h-[38px] gap-1 px-2 text-[13px]' : 'h-12 text-[14px] ' + (compactOnMobile ? 'gap-1 px-2 sm:gap-3 sm:px-4' : 'gap-3 px-4')} ${triggerTone}`
             : `flex items-center gap-2 rounded-[10px] border px-[18px] text-[14px] font-bold whitespace-nowrap disabled:opacity-40 ${size === 'md' ? 'h-11' : 'h-[38px]'} ${triggerTone}`
         }
       >

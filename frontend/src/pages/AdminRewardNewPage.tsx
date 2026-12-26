@@ -92,11 +92,12 @@ function RewardCard({
         </button>
       </div>
       <div className="grid grid-cols-12 gap-3 lg:grid-cols-[minmax(112px,176px)_minmax(230px,272px)_minmax(190px,258px)_minmax(90px,124px)] lg:gap-6">
-        <div className={`${fields} col-span-4 min-w-0 lg:col-span-1`}>
+        <div className={`${fields} col-span-5 min-w-0 lg:col-span-1`}>
           캐릭터
           <GlassSelect
             variant="field"
             label={`캐릭터 ${value.key}`}
+            compactOnMobile
             value={value.characterId}
             options={[
               { value: null, label: '캐릭터 선택' },
@@ -105,7 +106,7 @@ function RewardCard({
             onChange={(characterId) => set({ characterId, bossId: null, group: null, items: {} })}
           />
         </div>
-        <div className={`${fields} col-span-8 min-w-0 lg:col-span-1`}>
+        <div className={`${fields} col-span-7 min-w-0 lg:col-span-1`}>
           <div className="flex min-h-[18px] items-center justify-between gap-1">
             <span>획득 기간</span>
             <div role="group" aria-label={`기간 구분 ${value.key}`} className="flex gap-1">
