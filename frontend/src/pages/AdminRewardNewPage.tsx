@@ -92,7 +92,7 @@ function RewardCard({
         </button>
       </div>
       <div className="grid grid-cols-12 gap-3 lg:grid-cols-[minmax(112px,176px)_minmax(230px,272px)_minmax(190px,258px)_minmax(90px,124px)] lg:gap-6">
-        <label className={`${fields} col-span-4 min-w-0 lg:col-span-1`}>
+        <div className={`${fields} col-span-4 min-w-0 lg:col-span-1`}>
           캐릭터
           <GlassSelect
             variant="field"
@@ -104,7 +104,7 @@ function RewardCard({
             ]}
             onChange={(characterId) => set({ characterId, bossId: null, group: null, items: {} })}
           />
-        </label>
+        </div>
         <div className={`${fields} col-span-8 min-w-0 lg:col-span-1`}>
           <div className="flex min-h-[18px] items-center justify-between gap-1">
             <span>획득 기간</span>
@@ -145,7 +145,7 @@ function RewardCard({
             }
           />
         </div>
-        <label className={`${fields} col-span-8 min-w-0 lg:col-span-1`}>
+        <div className={`${fields} col-span-8 min-w-0 lg:col-span-1`}>
           실제 처치한 보스
           <GlassSelect
             variant="field"
@@ -161,8 +161,8 @@ function RewardCard({
             ]}
             onChange={selectBoss}
           />
-        </label>
-        <label className={`${fields} col-span-4 min-w-0 lg:col-span-1`}>
+        </div>
+        <div className={`${fields} col-span-4 min-w-0 lg:col-span-1`}>
           파티 인원
           <GlassSelect
             variant="field"
@@ -175,7 +175,7 @@ function RewardCard({
             }))}
             onChange={(partySize) => set({ partySize })}
           />
-        </label>
+        </div>
       </div>
       {options.isError && (
         <p role="alert" className="mt-3 text-[var(--dash-danger)]">
