@@ -13,6 +13,26 @@ export default function RewardPicker({
 }) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const [menuAbove, setMenuAbove] = useState(false)
+  const [menuHeight, setMenuHeight] = useState(240)
+  const toggleMenu = () => {
+    if (!open && root.current) {
+      const bounds = root.current.getBoundingClientRect()
+      const spaceBelow = window.innerHeight - bounds.bottom - 16
+      const spaceAbove = bounds.top - 16
+      const above = spaceBelow < 240 && spaceAbove > spaceBelow
+      setMenuAbove(above)
+      setMenuHeight(Math.max(72, Math.min(240, above ? spaceAbove : spaceBelow)))
+    }
+    setOpen(!open)
+  }
+  const closeOnEscape = (event: React.KeyboardEvent) => {
+    if (event.key !== 'Escape') return
+    event.preventDefault()
+    setOpen(false)
+    trigger.current?.focus()
+  }
   const theme = useThemeStore((state) => state.theme)
   useEffect(() => {
     const dismiss = (event: MouseEvent) => {
@@ -22,7 +42,7 @@ export default function RewardPicker({
     return () => document.removeEventListener('mousedown', dismiss)
   }, [])
   return (
-    <div className="relative flex flex-wrap items-start gap-2">
+    <div ref={root} className="relative flex flex-wrap items-start gap-2">
       {items
         .filter((item) => selected.includes(item.id))
         .map((item) => (
@@ -37,15 +57,14 @@ export default function RewardPicker({
             {item.itemName}
           </button>
         ))}
-      <div ref={root}>
+      <div>
         <button
           type="button"
+          ref={trigger}
           aria-expanded={open}
           aria-label="보상 선택"
-          onClick={() => setOpen(!open)}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') setOpen(false)
-          }}
+          onClick={toggleMenu}
+          onKeyDown={closeOnEscape}
           className="flex h-[38px] items-center gap-3 rounded-[10px] border border-[var(--dash-border)] px-3 text-[13px]"
         >
           보상 선택
@@ -54,10 +73,9 @@ export default function RewardPicker({
         {open && (
           <div
             aria-label="획득 보상 선택"
-            className="absolute top-full mt-1.5 left-0 z-30 max-h-60 w-[min(300px,calc(100vw-64px))] overflow-auto rounded-xl border border-[var(--dash-border)] bg-[var(--dash-popover)] p-2 shadow-[var(--dash-popover-shadow)]"
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') setOpen(false)
-            }}
+            className={`absolute left-0 z-30 w-full max-w-[300px] overflow-auto rounded-xl border border-[var(--dash-border)] bg-[var(--dash-popover)] p-2 shadow-[var(--dash-popover-shadow)] ${menuAbove ? 'bottom-full mb-1.5' : 'top-full mt-1.5'}`}
+            style={{ maxHeight: menuHeight }}
+            onKeyDown={closeOnEscape}
           >
             {items.map((item) => (
               <button

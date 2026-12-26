@@ -91,8 +91,8 @@ function RewardCard({
           항목 제거
         </button>
       </div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-[180px_120px_250px_260px_124px]">
-        <label className={fields}>
+      <div className="grid grid-cols-12 gap-3 lg:grid-cols-[minmax(112px,176px)_minmax(230px,272px)_minmax(190px,258px)_minmax(90px,124px)] lg:gap-6">
+        <label className={`${fields} col-span-4 min-w-0 lg:col-span-1`}>
           캐릭터
           <GlassSelect
             variant="field"
@@ -105,29 +105,32 @@ function RewardCard({
             onChange={(characterId) => set({ characterId, bossId: null, group: null, items: {} })}
           />
         </label>
-        <label className={fields}>
-          기간 구분
-          <GlassSelect
-            variant="field"
-            label={`기간 구분 ${value.key}`}
-            value={value.resetPeriod}
-            options={[
-              { value: 'WEEKLY', label: '주간' },
-              { value: 'MONTHLY', label: '월간' },
-            ]}
-            onChange={(resetPeriod) =>
-              set({
-                resetPeriod,
-                periodStart: startOfPeriod(value.periodStart, resetPeriod),
-                bossId: null,
-                group: null,
-                items: {},
-              })
-            }
-          />
-        </label>
-        <label className={fields}>
-          획득 기간
+        <div className={`${fields} col-span-8 min-w-0 lg:col-span-1`}>
+          <div className="flex min-h-[18px] items-center justify-between gap-1">
+            <span>획득 기간</span>
+            <div role="group" aria-label={`기간 구분 ${value.key}`} className="flex gap-1">
+              {(['WEEKLY', 'MONTHLY'] as const).map((resetPeriod) => (
+                <button
+                  key={resetPeriod}
+                  type="button"
+                  aria-pressed={value.resetPeriod === resetPeriod}
+                  className="rounded-sm px-1 aria-pressed:bg-[var(--dash-selected)] aria-pressed:text-[var(--dash-accent)]"
+                  onClick={() => {
+                    if (resetPeriod === value.resetPeriod) return
+                    set({
+                      resetPeriod,
+                      periodStart: startOfPeriod(value.periodStart, resetPeriod),
+                      bossId: null,
+                      group: null,
+                      items: {},
+                    })
+                  }}
+                >
+                  {resetPeriod === 'WEEKLY' ? '주간' : '월간'}
+                </button>
+              ))}
+            </div>
+          </div>
           <PeriodInput
             label={`획득 기간 ${value.key}`}
             start={value.periodStart}
@@ -141,8 +144,8 @@ function RewardCard({
               })
             }
           />
-        </label>
-        <label className={fields}>
+        </div>
+        <label className={`${fields} col-span-8 min-w-0 lg:col-span-1`}>
           실제 처치한 보스
           <GlassSelect
             variant="field"
@@ -159,7 +162,7 @@ function RewardCard({
             onChange={selectBoss}
           />
         </label>
-        <label className={fields}>
+        <label className={`${fields} col-span-4 min-w-0 lg:col-span-1`}>
           파티 인원
           <GlassSelect
             variant="field"
