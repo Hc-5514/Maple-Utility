@@ -13,11 +13,13 @@ export function RewardRowFields({
   characters,
   onChange,
   onMoving,
+  disabled = false,
 }: {
   row: RewardRow
   characters: { id: number; characterName: string }[]
-  onChange: (next: RewardRow) => void
+  onChange: (next: RewardRow, targetPartySize?: number) => void
   onMoving: (id: number, moving: boolean) => void
+  disabled?: boolean
 }) {
   const [moving, setMoving] = useState(false)
   const [moveError, setMoveError] = useState<string | null>(null)
@@ -26,6 +28,7 @@ export function RewardRowFields({
   const options = useRewardOptions(row.characterId, row.periodStart, reset)
   const selected = options.data?.find((group) => group.bossId === row.bossId)
   const move = async (characterId: number, requestedDate: string) => {
+    if (disabled || moving) return
     setMoving(true)
     onMoving(row.id, true)
     setMoveError(null)
@@ -39,30 +42,40 @@ export function RewardRowFields({
           params: { characterId, periodStart, resetPeriod: reset },
         })
       ).data.data
-      const group =
-        groups.find((group) => group.bossId === row.bossId) ??
-        groups.find((group) =>
-          group.items.some((item) => item.itemKind === row.itemKind && !item.acquired)
-        )
-      const item =
-        group?.items.find((item) => item.id === row.dropItemId && !item.acquired) ??
-        group?.items.find((item) => item.itemKind === row.itemKind && !item.acquired)
+      const group = groups.find((candidate) => candidate.bossId === row.bossId)
+      const item = group?.items.find(
+        (candidate) => candidate.id === row.dropItemId && !candidate.acquired
+      )
       if (!group || !item) {
-        setMoveError('이동할 기간의 처치 기록 또는 등록 가능한 보상이 없습니다.')
+        setMoveError(
+          '선택한 캐릭터·기간에 같은 보스의 처치 기록 또는 같은 미등록 보상이 없습니다. 원래 기록을 유지합니다. 보스·보상을 직접 변경한 뒤 다시 이동해 주세요.'
+        )
         return
       }
-      onChange({
-        ...row,
-        ...group,
-        characterId,
-        characterName:
-          characters.find((c) => c.id === characterId)?.characterName ?? row.characterName,
-        dropItemId: item.id,
-        itemName: item.itemName,
-        itemKind: item.itemKind,
-        quantity: item.defaultQuantity,
-        detailItem: null,
-      })
+      if (
+        (row.detailItem !== null && !item.detailOptions.includes(row.detailItem)) ||
+        (item.itemKind === 'MESO_POUCH' && row.quantity > item.defaultQuantity)
+      ) {
+        setMoveError(
+          '대상 기간에서 현재 수량 또는 상세 보상을 사용할 수 없습니다. 값을 직접 변경한 뒤 다시 이동해 주세요.'
+        )
+        return
+      }
+      onChange(
+        {
+          ...row,
+          ...group,
+          characterId,
+          characterName:
+            characters.find((c) => c.id === characterId)?.characterName ?? row.characterName,
+          dropItemId: item.id,
+          itemName: item.itemName,
+          itemKind: item.itemKind,
+          quantity: row.quantity,
+          detailItem: row.detailItem,
+        },
+        group.partySize
+      )
     } catch {
       setMoveError('이동할 대상의 정보를 불러오지 못했습니다.')
     } finally {
@@ -77,7 +90,7 @@ export function RewardRowFields({
     change: (v: number) => void
   ) => (
     <GlassSelect
-      disabled={moving}
+      disabled={disabled || moving}
       variant="cell"
       label={`${row.id} ${label}`}
       value={value}
@@ -86,21 +99,25 @@ export function RewardRowFields({
     />
   )
   const applyGroup = (bossId: number) => {
+    if (disabled || moving) return
     const group = options.data?.find((item) => item.bossId === bossId)
     if (!group) return
     const item =
       group.items.find((item) => item.itemKind === row.itemKind && !item.acquired) ??
       group.items.find((item) => !item.acquired)
     if (!item) return
-    onChange({
-      ...row,
-      ...group,
-      dropItemId: item.id,
-      itemName: item.itemName,
-      itemKind: item.itemKind,
-      detailItem: null,
-      quantity: item.defaultQuantity,
-    })
+    onChange(
+      {
+        ...row,
+        ...group,
+        dropItemId: item.id,
+        itemName: item.itemName,
+        itemKind: item.itemKind,
+        detailItem: null,
+        quantity: item.defaultQuantity,
+      },
+      group.partySize
+    )
   }
   return (
     <>
@@ -109,6 +126,7 @@ export function RewardRowFields({
         <div key="period">
           <PeriodInput
             compact
+            disabled={disabled || moving}
             label={`${row.id} 획득 기간`}
             start={row.periodStart}
             end={row.periodEnd}
@@ -137,6 +155,7 @@ export function RewardRowFields({
         ),
         <GlassSelect
           key="difficulty"
+          disabled={disabled || moving}
           variant="cell"
           label={`${row.id} 난이도`}
           value={row.bossId}
@@ -178,6 +197,7 @@ export function RewardRowFields({
           )}
           {!!selected?.items.find((i) => i.id === row.dropItemId)?.detailOptions.length && (
             <GlassSelect
+              disabled={disabled || moving}
               variant="cell"
               label={`${row.id} 상세 보상`}
               value={row.detailItem}
@@ -193,6 +213,7 @@ export function RewardRowFields({
         </div>,
         <input
           key="quantity"
+          disabled={disabled || moving}
           aria-label={`${row.id} 수량`}
           className={inputClass}
           type="number"

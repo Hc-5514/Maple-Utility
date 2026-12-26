@@ -6,20 +6,24 @@ export default function PeriodInput({
   onChange,
   label,
   compact = false,
+  disabled = false,
 }: {
   start: string
   end?: string
   onChange: (date: string) => void
   label: string
   compact?: boolean
+  disabled?: boolean
 }) {
   const input = useRef<HTMLInputElement>(null)
   return (
     <div className="relative min-w-0">
       <button
         type="button"
+        disabled={disabled}
         aria-label={label}
         onClick={() => {
+          if (disabled) return
           if (input.current?.showPicker) input.current.showPicker()
           else input.current?.focus()
         }}
@@ -32,11 +36,12 @@ export default function PeriodInput({
         ref={input}
         aria-label={`${label} 날짜 선택`}
         type="date"
+        disabled={disabled}
         tabIndex={-1}
         className="pointer-events-none absolute inset-0 opacity-0"
         value={start}
         max={localDate(new Date())}
-        onChange={(e) => e.target.value && onChange(e.target.value)}
+        onChange={(e) => !disabled && e.target.value && onChange(e.target.value)}
       />
     </div>
   )

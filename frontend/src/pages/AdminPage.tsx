@@ -39,6 +39,7 @@ export default function AdminPage() {
   const characters = useRewardCharacters()
   const save = useSaveRewards()
   const [draft, setDraft] = useState<RewardRow[] | null>(null)
+  const [initialParties, setInitialParties] = useState<Record<string, number>>({})
   const [baseline, setBaseline] = useState<RewardRow[]>([])
   const [deleted, setDeleted] = useState<number[]>([])
   const guard = useUnsavedChanges()
@@ -56,7 +57,10 @@ export default function AdminPage() {
     setDeleted([])
     save.reset()
   }
-  const update = (next: RewardRow) =>
+  const update = (next: RewardRow, targetPartySize?: number) => {
+    if (save.isPending) return
+    if (targetPartySize !== undefined)
+      setInitialParties((previous) => ({ ...previous, [groupKey(next)]: targetPartySize }))
     setDraft(
       (previous) =>
         previous?.map((row) =>
@@ -67,7 +71,9 @@ export default function AdminPage() {
               : row
         ) ?? null
     )
+  }
   const submit = () => {
+    if (save.isPending || movingRows.length > 0) return
     const changed = rows.filter(
       (row) =>
         deleted.includes(row.id) ||
@@ -98,7 +104,8 @@ export default function AdminPage() {
             .filter(
               (row) =>
                 !deleted.includes(row.id) &&
-                baseline.find((original) => original.id === row.id)?.partySize !== row.partySize
+                initialParties[groupKey(row)] !== undefined &&
+                initialParties[groupKey(row)] !== row.partySize
             )
             .map((row) => [
               groupKey(row),
@@ -148,6 +155,9 @@ export default function AdminPage() {
                   className={`${adminButton} bg-[var(--dash-selected)]`}
                   disabled={!rows.length}
                   onClick={() => {
+                    setInitialParties(
+                      Object.fromEntries(rows.map((row) => [groupKey(row), row.partySize]))
+                    )
                     setBaseline(structuredClone(rows))
                     setDraft(structuredClone(rows))
                   }}
@@ -227,6 +237,7 @@ export default function AdminPage() {
                     )}
                     {draft && !deleted.includes(row.id) ? (
                       <RewardRowFields
+                        disabled={save.isPending}
                         row={row}
                         characters={characters.data ?? []}
                         onChange={update}

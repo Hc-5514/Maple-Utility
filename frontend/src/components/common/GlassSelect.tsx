@@ -90,6 +90,7 @@ export default function GlassSelect<T extends string | number | null>({
   }, [open, active, selectedIndex])
 
   const openMenu = (fromKeyboard: boolean) => {
+    if (disabled) return
     if (variant === 'cell' && trigger.current) {
       const rect = trigger.current.getBoundingClientRect()
       const width = Math.min(Math.max(rect.width, 180), window.innerWidth - 24)
@@ -108,11 +109,12 @@ export default function GlassSelect<T extends string | number | null>({
     trigger.current?.focus()
   }
   const choose = (index: number) => {
-    if (index < 0) return
+    if (disabled || index < 0 || index >= options.length) return
     onChange(options[index].value)
     close()
   }
   const onListKeyDown = (event: KeyboardEvent) => {
+    if (disabled) return
     const from = active >= 0 ? active : Math.max(0, selectedIndex)
     if (event.key === 'ArrowDown')
       setActive(Math.min(options.length - 1, active < 0 ? from : from + 1))
@@ -144,59 +146,60 @@ export default function GlassSelect<T extends string | number | null>({
       : assets.chevron
   const compact = field || menu === 'compact'
 
-  const popupContent = open ? (
-    <div
-      ref={popup}
-      data-theme={theme}
-      style={
-        variant === 'cell'
-          ? {
-              position: 'fixed',
-              left: position.left,
-              top: position.top,
-              width: position.width,
-              zIndex: 100,
-            }
-          : undefined
-      }
-      className={`${variant === 'cell' ? 'dashboard-theme' : 'absolute z-30'} overflow-hidden rounded-xl border border-[var(--dash-border)] bg-[var(--dash-popover)] shadow-[var(--dash-popover-shadow)] backdrop-blur-[12px] ${variant === 'cell' ? 'p-2' : field ? 'top-[calc(100%+8px)] right-0 left-0 p-2' : `top-[calc(100%+6px)] ${align === 'right' ? 'right-0' : 'left-0'} ${compact ? 'p-2' : ''}`} ${menuClassName}`}
-    >
+  const popupContent =
+    open && !disabled ? (
       <div
-        ref={list}
-        id={`${id}-options`}
-        role="listbox"
-        tabIndex={-1}
-        aria-label={label}
-        aria-activedescendant={active >= 0 ? `${id}-option-${active}` : undefined}
-        onKeyDown={onListKeyDown}
-        className={`glass-select-scroll flex flex-col overflow-y-auto outline-none ${compact ? 'max-h-[238px]' : 'max-h-[320px]'}`}
+        ref={popup}
+        data-theme={theme}
+        style={
+          variant === 'cell'
+            ? {
+                position: 'fixed',
+                left: position.left,
+                top: position.top,
+                width: position.width,
+                zIndex: 100,
+              }
+            : undefined
+        }
+        className={`${variant === 'cell' ? 'dashboard-theme' : 'absolute z-30'} overflow-hidden rounded-xl border border-[var(--dash-border)] bg-[var(--dash-popover)] shadow-[var(--dash-popover-shadow)] backdrop-blur-[12px] ${variant === 'cell' ? 'p-2' : field ? 'top-[calc(100%+8px)] right-0 left-0 p-2' : `top-[calc(100%+6px)] ${align === 'right' ? 'right-0' : 'left-0'} ${compact ? 'p-2' : ''}`} ${menuClassName}`}
       >
-        {options.map((option, index) => {
-          const isSelected = option.value === value
-          const isActive = active === index
-          return (
-            <div
-              key={String(option.value)}
-              id={`${id}-option-${index}`}
-              data-index={index}
-              role="option"
-              aria-selected={isSelected}
-              onMouseEnter={() => setActive(index)}
-              onClick={() => choose(index)}
-              className={`flex shrink-0 cursor-pointer items-center text-[13px] whitespace-nowrap ${compact ? 'h-7 gap-[10px] rounded-md px-3 leading-5' : 'gap-2 px-[14px] py-[10px]'} ${isSelected || (compact && isActive) ? 'font-bold text-[var(--dash-accent)]' : 'text-[var(--dash-text)]'} ${(!compact && isSelected) || (compact && isActive) ? 'bg-[var(--dash-accent)]/9' : ''} ${!compact && isActive && !isSelected ? 'bg-[var(--dash-track)]' : ''}`}
-            >
-              <span className="flex size-4 shrink-0 items-center justify-center">
-                {isSelected && (
-                  <img src={assets.check} alt="" className={compact ? 'size-4' : 'size-3'} />
-                )}
-              </span>
-              <span className="truncate">{option.label}</span>
-            </div>
-          )
-        })}
+        <div
+          ref={list}
+          id={`${id}-options`}
+          role="listbox"
+          tabIndex={-1}
+          aria-label={label}
+          aria-activedescendant={active >= 0 ? `${id}-option-${active}` : undefined}
+          onKeyDown={onListKeyDown}
+          className={`glass-select-scroll flex flex-col overflow-y-auto outline-none ${compact ? 'max-h-[238px]' : 'max-h-[320px]'}`}
+        >
+          {options.map((option, index) => {
+            const isSelected = option.value === value
+            const isActive = active === index
+            return (
+              <div
+                key={String(option.value)}
+                id={`${id}-option-${index}`}
+                data-index={index}
+                role="option"
+                aria-selected={isSelected}
+                onMouseEnter={() => setActive(index)}
+                onClick={() => choose(index)}
+                className={`flex shrink-0 cursor-pointer items-center text-[13px] whitespace-nowrap ${compact ? 'h-7 gap-[10px] rounded-md px-3 leading-5' : 'gap-2 px-[14px] py-[10px]'} ${isSelected || (compact && isActive) ? 'font-bold text-[var(--dash-accent)]' : 'text-[var(--dash-text)]'} ${(!compact && isSelected) || (compact && isActive) ? 'bg-[var(--dash-accent)]/9' : ''} ${!compact && isActive && !isSelected ? 'bg-[var(--dash-track)]' : ''}`}
+              >
+                <span className="flex size-4 shrink-0 items-center justify-center">
+                  {isSelected && (
+                    <img src={assets.check} alt="" className={compact ? 'size-4' : 'size-3'} />
+                  )}
+                </span>
+                <span className="truncate">{option.label}</span>
+              </div>
+            )
+          })}
+        </div>
       </div>
-    </div>
-  ) : null
+    ) : null
 
   return (
     <div ref={root} className={field ? 'relative w-full' : 'relative'}>
