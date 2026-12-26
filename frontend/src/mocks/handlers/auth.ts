@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw'
 import { mockAccountScenario } from './dataContextStore'
 
 const mockUser = {
+  isAdmin: import.meta.env.VITE_ADMIN_PREVIEW === 'true',
   id: 1,
   // settings-apikey-login 시나리오는 API Key 로그인 사용자로 응답
   oauthProvider: (mockAccountScenario === 'apikey' ? 'NEXON_APIKEY' : 'KAKAO') as 'KAKAO' | 'NEXON_APIKEY',

@@ -66,7 +66,7 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
       {children}
       {(action || blocker.state === 'blocked') && (
         <ThemedConfirmDialog title="저장하지 않은 변경사항" onCancel={cancel} onConfirm={confirm}>
-          저장하지 않은 즐겨찾기와 표시 순서 변경사항이 사라집니다. 이동하시겠습니까?
+          저장하지 않은 변경사항이 사라집니다. 이동하시겠습니까?
         </ThemedConfirmDialog>
       )}
     </Context.Provider>

@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { useThemeStore } from '../../stores/themeStore'
 import { huntingAssets } from '../hunting/assets'
@@ -14,7 +15,7 @@ interface GlassSelectProps<T> {
   label: string
   triggerLabel?: string
   placeholder?: string
-  variant?: 'button' | 'field'
+  variant?: 'button' | 'field' | 'cell'
   size?: 'md' | 'sm'
   openStyle?: 'tint' | 'outline'
   menu?: 'list' | 'compact'
@@ -45,8 +46,10 @@ export default function GlassSelect<T extends string | number | null>({
   const root = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const list = useRef<HTMLDivElement>(null)
+  const popup = useRef<HTMLDivElement>(null)
+  const [position, setPosition] = useState({ left: 0, top: 0, width: 200 })
   const id = useId()
-  const field = variant === 'field'
+  const field = variant === 'field' || variant === 'cell'
   const selectedIndex = options.findIndex((option) => option.value === value)
   const selected = options[selectedIndex]
   const shownLabel = triggerLabel ?? (value === null && placeholder ? placeholder : selected?.label)
@@ -54,11 +57,28 @@ export default function GlassSelect<T extends string | number | null>({
   useEffect(() => {
     if (!open) return
     const close = (event: MouseEvent) => {
-      if (!root.current?.contains(event.target as Node)) setOpen(false)
+      if (
+        !root.current?.contains(event.target as Node) &&
+        !popup.current?.contains(event.target as Node)
+      )
+        setOpen(false)
     }
     document.addEventListener('mousedown', close)
     return () => document.removeEventListener('mousedown', close)
   }, [open])
+
+  useEffect(() => {
+    if (!open || variant !== 'cell') return
+    const dismiss = (event: Event) => {
+      if (!popup.current?.contains(event.target as Node)) setOpen(false)
+    }
+    window.addEventListener('scroll', dismiss, true)
+    window.addEventListener('resize', dismiss)
+    return () => {
+      window.removeEventListener('scroll', dismiss, true)
+      window.removeEventListener('resize', dismiss)
+    }
+  }, [open, variant])
 
   useEffect(() => {
     if (!open) return
@@ -70,6 +90,16 @@ export default function GlassSelect<T extends string | number | null>({
   }, [open, active, selectedIndex])
 
   const openMenu = (fromKeyboard: boolean) => {
+    if (variant === 'cell' && trigger.current) {
+      const rect = trigger.current.getBoundingClientRect()
+      const width = Math.min(Math.max(rect.width, 180), window.innerWidth - 24)
+      setPosition({
+        left: Math.max(12, Math.min(rect.left, window.innerWidth - width - 12)),
+        top:
+          window.innerHeight - rect.bottom < 260 ? Math.max(12, rect.top - 254) : rect.bottom + 6,
+        width,
+      })
+    }
     setActive(fromKeyboard ? Math.max(0, selectedIndex) : -1)
     setOpen(true)
   }
@@ -84,7 +114,8 @@ export default function GlassSelect<T extends string | number | null>({
   }
   const onListKeyDown = (event: KeyboardEvent) => {
     const from = active >= 0 ? active : Math.max(0, selectedIndex)
-    if (event.key === 'ArrowDown') setActive(Math.min(options.length - 1, active < 0 ? from : from + 1))
+    if (event.key === 'ArrowDown')
+      setActive(Math.min(options.length - 1, active < 0 ? from : from + 1))
     else if (event.key === 'ArrowUp') setActive(Math.max(0, active < 0 ? from : from - 1))
     else if (event.key === 'Home') setActive(0)
     else if (event.key === 'End') setActive(options.length - 1)
@@ -113,6 +144,60 @@ export default function GlassSelect<T extends string | number | null>({
       : assets.chevron
   const compact = field || menu === 'compact'
 
+  const popupContent = open ? (
+    <div
+      ref={popup}
+      data-theme={theme}
+      style={
+        variant === 'cell'
+          ? {
+              position: 'fixed',
+              left: position.left,
+              top: position.top,
+              width: position.width,
+              zIndex: 100,
+            }
+          : undefined
+      }
+      className={`${variant === 'cell' ? 'dashboard-theme' : 'absolute z-30'} overflow-hidden rounded-xl border border-[var(--dash-border)] bg-[var(--dash-popover)] shadow-[var(--dash-popover-shadow)] backdrop-blur-[12px] ${variant === 'cell' ? 'p-2' : field ? 'top-[calc(100%+8px)] right-0 left-0 p-2' : `top-[calc(100%+6px)] ${align === 'right' ? 'right-0' : 'left-0'} ${compact ? 'p-2' : ''}`} ${menuClassName}`}
+    >
+      <div
+        ref={list}
+        id={`${id}-options`}
+        role="listbox"
+        tabIndex={-1}
+        aria-label={label}
+        aria-activedescendant={active >= 0 ? `${id}-option-${active}` : undefined}
+        onKeyDown={onListKeyDown}
+        className={`glass-select-scroll flex flex-col overflow-y-auto outline-none ${compact ? 'max-h-[238px]' : 'max-h-[320px]'}`}
+      >
+        {options.map((option, index) => {
+          const isSelected = option.value === value
+          const isActive = active === index
+          return (
+            <div
+              key={String(option.value)}
+              id={`${id}-option-${index}`}
+              data-index={index}
+              role="option"
+              aria-selected={isSelected}
+              onMouseEnter={() => setActive(index)}
+              onClick={() => choose(index)}
+              className={`flex shrink-0 cursor-pointer items-center text-[13px] whitespace-nowrap ${compact ? 'h-7 gap-[10px] rounded-md px-3 leading-5' : 'gap-2 px-[14px] py-[10px]'} ${isSelected || (compact && isActive) ? 'font-bold text-[var(--dash-accent)]' : 'text-[var(--dash-text)]'} ${(!compact && isSelected) || (compact && isActive) ? 'bg-[var(--dash-accent)]/9' : ''} ${!compact && isActive && !isSelected ? 'bg-[var(--dash-track)]' : ''}`}
+            >
+              <span className="flex size-4 shrink-0 items-center justify-center">
+                {isSelected && (
+                  <img src={assets.check} alt="" className={compact ? 'size-4' : 'size-3'} />
+                )}
+              </span>
+              <span className="truncate">{option.label}</span>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  ) : null
+
   return (
     <div ref={root} className={field ? 'relative w-full' : 'relative'}>
       <button
@@ -132,7 +217,7 @@ export default function GlassSelect<T extends string | number | null>({
         }}
         className={
           field
-            ? `flex h-12 w-full items-center gap-3 rounded-[10px] border px-4 text-left text-[14px] leading-5 disabled:opacity-50 ${triggerTone}`
+            ? `flex w-full items-center rounded-[10px] border text-left leading-5 disabled:opacity-50 ${variant === 'cell' ? 'h-[38px] gap-1 px-2 text-[13px]' : 'h-12 gap-3 px-4 text-[14px]'} ${triggerTone}`
             : `flex items-center gap-2 rounded-[10px] border px-[18px] text-[14px] font-bold whitespace-nowrap disabled:opacity-40 ${size === 'md' ? 'h-11' : 'h-[38px]'} ${triggerTone}`
         }
       >
@@ -150,46 +235,9 @@ export default function GlassSelect<T extends string | number | null>({
         )}
         {field && <img src={icon} alt="" />}
       </button>
-      {open && (
-        <div
-          className={`absolute z-30 overflow-hidden rounded-xl border border-[var(--dash-border)] bg-[var(--dash-popover)] shadow-[var(--dash-popover-shadow)] backdrop-blur-[12px] ${field ? 'top-[calc(100%+8px)] right-0 left-0 p-2' : `top-[calc(100%+6px)] ${align === 'right' ? 'right-0' : 'left-0'} ${compact ? 'p-2' : ''}`} ${menuClassName}`}
-        >
-          <div
-            ref={list}
-            id={`${id}-options`}
-            role="listbox"
-            tabIndex={-1}
-            aria-label={label}
-            aria-activedescendant={active >= 0 ? `${id}-option-${active}` : undefined}
-            onKeyDown={onListKeyDown}
-            className={`glass-select-scroll flex flex-col overflow-y-auto outline-none ${compact ? 'max-h-[238px]' : 'max-h-[320px]'}`}
-          >
-            {options.map((option, index) => {
-              const isSelected = option.value === value
-              const isActive = active === index
-              return (
-                <div
-                  key={String(option.value)}
-                  id={`${id}-option-${index}`}
-                  data-index={index}
-                  role="option"
-                  aria-selected={isSelected}
-                  onMouseEnter={() => setActive(index)}
-                  onClick={() => choose(index)}
-                  className={`flex shrink-0 cursor-pointer items-center text-[13px] whitespace-nowrap ${compact ? 'h-7 gap-[10px] rounded-md px-3 leading-5' : 'gap-2 px-[14px] py-[10px]'} ${isSelected || (compact && isActive) ? 'font-bold text-[var(--dash-accent)]' : 'text-[var(--dash-text)]'} ${(!compact && isSelected) || (compact && isActive) ? 'bg-[var(--dash-accent)]/9' : ''} ${!compact && isActive && !isSelected ? 'bg-[var(--dash-track)]' : ''}`}
-                >
-                  <span className="flex size-4 shrink-0 items-center justify-center">
-                    {isSelected && (
-                      <img src={assets.check} alt="" className={compact ? 'size-4' : 'size-3'} />
-                    )}
-                  </span>
-                  <span className="truncate">{option.label}</span>
-                </div>
-              )
-            })}
-          </div>
-        </div>
-      )}
+      {variant === 'cell' && popupContent
+        ? createPortal(popupContent, document.body)
+        : popupContent}
     </div>
   )
 }

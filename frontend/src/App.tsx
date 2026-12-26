@@ -12,6 +12,8 @@ import { getSessionGeneration, isCurrentSession } from './api/session'
 import { useAuthStore } from './stores/authStore'
 import PrivateRoute from './router/PrivateRoute'
 import Layout from './components/layout/Layout'
+import AdminPage, { AdminLayout } from './pages/AdminPage'
+import AdminRewardNewPage from './pages/AdminRewardNewPage'
 import HomePage from './pages/HomePage'
 import LoginPage from './pages/LoginPage'
 import AuthCallbackPage from './pages/AuthCallbackPage'
@@ -76,6 +78,10 @@ const routes = (
         <Route path="/hunting/:id/edit" element={<HuntingEditPage />} />
         <Route path="/stats" element={<StatsPage />} />
         <Route path="/settings" element={<SettingsPage />} />
+        <Route element={<AdminLayout />}>
+          <Route path="/admin" element={<AdminPage />} />
+          <Route path="/admin/boss-rewards/new" element={<AdminRewardNewPage />} />
+        </Route>
       </Route>
     </Route>
 

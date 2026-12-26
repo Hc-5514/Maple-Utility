@@ -11,7 +11,7 @@ export default function Layout() {
   const stats = pathname === '/stats'
   const settings = pathname === '/settings'
   const themed =
-    dashboard || characterDetail || stats || settings || pathname === '/hunting' || pathname.startsWith('/hunting/')
+    pathname.startsWith('/admin') || dashboard || characterDetail || stats || settings || pathname === '/hunting' || pathname.startsWith('/hunting/')
   const { theme } = useThemeStore()
   const assets = settings ? settingsAssets[theme] : dashboardAssets[theme]
   return (

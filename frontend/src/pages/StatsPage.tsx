@@ -1,3 +1,4 @@
+import { useAcquisitionWidths } from '../components/common/useAcquisitionWidths'
 import { useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import PageHeading from '../components/common/PageHeading'
@@ -50,6 +51,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 export default function StatsPage() {
+  const acquisitionWidths = useAcquisitionWidths()
   const [dateFrom, setDateFrom] = useState(currentWeekRange(today).dateFrom)
   const [dateTo, setDateTo] = useState(currentWeekRange(today).dateTo)
   const [characterId, setCharacterId] = useState<number | null>(null)
@@ -115,6 +117,7 @@ export default function StatsPage() {
         <SectionStatus loading={bossItems.isLoading} error={bossItems.isError} />
         {bossItems.data && (
           <ItemAcquisitionList
+            widths={acquisitionWidths}
             page={bossItems.data}
             bossName={bossName}
             bosses={bosses.data ?? []}
