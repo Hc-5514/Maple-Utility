@@ -19,7 +19,12 @@ export function useUnsavedChanges() {
   return useContext(Context)
 }
 export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
-  const [dirty, setDirty] = useState(false)
+  const [dirty, setDirtyState] = useState(false)
+  const dirtyRef = useRef(false)
+  const setDirty = useCallback((next: boolean) => {
+    dirtyRef.current = next
+    setDirtyState(next)
+  }, [])
   const [action, setAction] = useState<(() => void) | null>(null)
   const bypass = useRef(false)
   const location = useLocation()
@@ -28,26 +33,20 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
   }, [location.key])
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
-      dirty && !bypass.current && currentLocation.pathname !== nextLocation.pathname
+      dirtyRef.current && !bypass.current && currentLocation.pathname !== nextLocation.pathname
   )
   useBeforeUnload(
-    useCallback(
-      (event: BeforeUnloadEvent) => {
-        if (dirty) {
-          event.preventDefault()
-          event.returnValue = ''
-        }
-      },
-      [dirty]
-    )
+    useCallback((event: BeforeUnloadEvent) => {
+      if (dirtyRef.current) {
+        event.preventDefault()
+        event.returnValue = ''
+      }
+    }, [])
   )
-  const requestLeave = useCallback(
-    (next: () => void) => {
-      if (dirty) setAction(() => next)
-      else next()
-    },
-    [dirty]
-  )
+  const requestLeave = useCallback((next: () => void) => {
+    if (dirtyRef.current) setAction(() => next)
+    else next()
+  }, [])
   const cancel = useCallback(() => {
     setAction(null)
     if (blocker.state === 'blocked') blocker.reset()
@@ -66,7 +65,7 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
       {children}
       {(action || blocker.state === 'blocked') && (
         <ThemedConfirmDialog title="저장하지 않은 변경사항" onCancel={cancel} onConfirm={confirm}>
-          저장하지 않은 즐겨찾기와 표시 순서 변경사항이 사라집니다. 이동하시겠습니까?
+          저장하지 않은 변경사항이 사라집니다. 이동하시겠습니까?
         </ThemedConfirmDialog>
       )}
     </Context.Provider>

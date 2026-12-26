@@ -13,6 +13,12 @@ import com.maple.utility.entity.BossItemAcquisition;
 
 public interface BossItemAcquisitionRepository extends JpaRepository<BossItemAcquisition, Long> {
 
+	org.springframework.data.domain.Page<BossItemAcquisition> findByCharacter_User_IdAndCharacter_FavoriteTrue(
+			Long userId, org.springframework.data.domain.Pageable pageable);
+
+	List<BossItemAcquisition> findByCharacter_IdAndPeriodStartAndBossDropItem_Boss_Id(
+			Long characterId, LocalDate periodStart, Long bossId);
+
 	/** 결정 획득 행이 있는 기간 기록 id */
 	@Query("""
 			select distinct acquisition.periodEntry.id

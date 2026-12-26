@@ -65,6 +65,7 @@ export default function Header() {
               >
                 로그아웃
               </button>
+              {user.isAdmin && <NavLink to="/admin" className={navClass}>관리자</NavLink>}
             </>
           )}
         </nav>

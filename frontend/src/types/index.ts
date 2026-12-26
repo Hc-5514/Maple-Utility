@@ -17,6 +17,7 @@ export interface PageResponse<T> {
 export type OAuthProvider = 'KAKAO' | 'NEXON_APIKEY'
 
 export interface User {
+  isAdmin?: boolean
   id: number
   oauthProvider: OAuthProvider
   email: string | null

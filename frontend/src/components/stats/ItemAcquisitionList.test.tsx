@@ -31,12 +31,25 @@ function renderList(page: PageResponse<StatsBossItem>, handlers = {
 }
 
 describe('ItemAcquisitionList', () => {
+  it('keeps supplied column widths across page and filter changes', () => {
+    const widths = [254, 126, 176, 118, 412]
+    const handlers = { onBossChange: vi.fn(), onPageChange: vi.fn(), onPageSizeChange: vi.fn(), onLuckyOnlyChange: vi.fn() }
+    const { rerender } = render(<ItemAcquisitionList page={firstPage} bossName={null} bosses={['스우']} luckyOnly={false} widths={widths} {...handlers} />)
+    const columnWidths = () => screen.getAllByRole('columnheader').map(column => column.style.width)
+    expect(columnWidths()).toEqual(widths.map(width => `${width}px`))
+    expect(screen.getAllByRole('cell').map(cell => cell.style.width)).toEqual(columnWidths())
+    rerender(<ItemAcquisitionList page={{ ...firstPage, page: 1, content: [{ ...item, bossName: '선택받은 세렌', itemName: '긴 보상 이름' }] }} bossName="선택받은 세렌" bosses={['스우', '선택받은 세렌']} luckyOnly widths={widths} {...handlers} />)
+    expect(columnWidths()).toEqual(widths.map(width => `${width}px`))
+    rerender(<ItemAcquisitionList page={{ ...firstPage, content: [], totalElements: 0, totalPages: 0 }} bossName="선택받은 세렌" bosses={[]} luckyOnly widths={widths} {...handlers} />)
+    expect(columnWidths()).toEqual(widths.map(width => `${width}px`))
+  })
+
   it('shows the total, difficulty badge and moves with zero-based page indexes', () => {
     const { onPageChange, onPageSizeChange } = renderList(firstPage)
 
     expect(screen.getByText('총 40개')).toBeTruthy()
     expect(screen.getByText('2026-10-01 ~ 2026-10-07')).toBeTruthy()
-    expect(screen.getByRole('columnheader', { name: '보스' }).className).toContain('w-[150px]')
+    expect(screen.getByRole('columnheader', { name: '보스' }).style.width).toBe('160px')
     expect(screen.getByText('하드')).toBeTruthy()
     const nav = screen.getByRole('navigation', { name: '보스 아이템 획득 이력 페이지' })
     expect((within(nav).getByRole('button', { name: '이전' }) as HTMLButtonElement).disabled).toBe(true)

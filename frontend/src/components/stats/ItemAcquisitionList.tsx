@@ -14,6 +14,7 @@ const columns: [string, string][] = [
 ]
 
 interface Props {
+  widths?: number[]
   page: PageResponse<StatsBossItem>
   bossName: string | null
   bosses: string[]
@@ -25,6 +26,7 @@ interface Props {
 }
 
 export default function ItemAcquisitionList({
+  widths = [252, 126, 160, 118, 560],
   page,
   bossName,
   bosses,
@@ -94,13 +96,13 @@ export default function ItemAcquisitionList({
         </div>
       </div>
       <div className="overflow-x-auto">
-        <div role="table" aria-label="보스 아이템 획득 이력" className="min-w-[1344px]">
+        <div role="table" aria-label="보스 아이템 획득 이력" style={{ minWidth: widths.slice(0,5).reduce((sum,width)=>sum+width,48) }}>
           <div
             role="row"
-            className="flex h-11 items-center gap-6 bg-[var(--dash-track)] px-6 text-[12px] text-[var(--dash-muted)]"
+            className="flex h-11 items-center bg-[var(--dash-track)] px-6 text-[12px] text-[var(--dash-muted)]"
           >
-            {columns.map(([label, width]) => (
-              <span key={label} role="columnheader" className={`shrink-0 ${width}`}>
+            {columns.map(([label], index) => (
+              <span key={label} role="columnheader" style={{ width: widths[index] }} className="shrink-0 pl-2 pr-10">
                 {label}
               </span>
             ))}
@@ -110,21 +112,21 @@ export default function ItemAcquisitionList({
               <div
                 key={`${item.periodStart} ~ ${item.periodEnd}-${item.characterName}-${item.itemName}-${index}`}
                 role="row"
-                className="flex h-[62px] items-center gap-6 border-b border-[var(--dash-border)] px-6"
+                className="flex h-[62px] items-center border-b border-[var(--dash-border)] px-6"
               >
-                <span role="cell" className={`${cell} w-[240px] [font-family:Inter,sans-serif]`}>
+                <span role="cell" style={{ width: widths[0] }} className={`${cell} pl-2 pr-10`}>
                   {item.periodStart} ~ {item.periodEnd}
                 </span>
-                <span role="cell" className={`${cell} w-[150px]`}>
+                <span role="cell" style={{ width: widths[1] }} className={`${cell} pl-2 pr-10`}>
                   {item.characterName}
                 </span>
-                <span role="cell" className={`${cell} w-[150px]`}>
+                <span role="cell" style={{ width: widths[2] }} className={`${cell} pl-2 pr-10`}>
                   {item.bossName}
                 </span>
-                <span role="cell" className="flex w-[100px] shrink-0">
+                <span role="cell" style={{ width: widths[3] }} className="flex shrink-0 pl-2 pr-10">
                   <StatsDifficultyBadge difficulty={item.difficulty} />
                 </span>
-                <span role="cell" className={`${cell} min-w-[560px] flex-1`}>
+                <span role="cell" style={{ width: widths[4] }} className={`${cell} pl-2 pr-10`}>
                   {item.itemName}
                 </span>
               </div>
