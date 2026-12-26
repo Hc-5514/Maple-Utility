@@ -28,7 +28,7 @@ describe('RewardPicker', () => {
     const { container } = render(<RewardPicker items={items} selected={[1]} onToggle={onToggle} />)
     fireEvent.click(screen.getByRole('button', { name: '보상 선택' }))
     const popup = container.querySelector('[aria-label="획득 보상 선택"]') as HTMLElement
-    const selected = within(popup).getByRole('button', { name: '강렬한 힘의 결정', exact: true })
+    const selected = within(popup).getByRole('button', { name: /^강렬한 힘의 결정$/ })
     expect(selected.getAttribute('aria-pressed')).toBe('true')
     expect(selected.querySelector('img')).toBeNull()
     const acquired = within(popup).getByRole('button', { name: '흑옥의 보스 반지 상자 · 등록됨' }) as HTMLButtonElement
