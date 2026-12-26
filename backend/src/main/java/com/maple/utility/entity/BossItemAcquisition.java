@@ -97,6 +97,16 @@ public class BossItemAcquisition extends BaseTimeEntity {
 		}
 	}
 
+	public void moveToPeriod(BossPeriodEntry entry, BossDropItem item) {
+		if (!this.periodStart.equals(entry.getPeriodStart()) || !this.character.getId().equals(entry.getCharacter().getId())
+				|| !this.bossDropItem.getBoss().getId().equals(item.getBoss().getId())) {
+			this.acquiredDate = entry.getPeriodStart();
+		}
+		this.character = entry.getCharacter();
+		this.bossDropItem = item;
+		attachToPeriod(entry);
+	}
+
 	public void attachToPeriod(BossPeriodEntry entry) {
 		this.periodEntry = entry;
 		assignPeriod(entry.getPeriodStart(), entry.getResetPeriod());

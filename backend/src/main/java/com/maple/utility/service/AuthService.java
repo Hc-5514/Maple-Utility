@@ -123,9 +123,12 @@ public class AuthService {
 		refreshTokenRedisService.delete(claims.userId(), claims.tokenId());
 	}
 
+	@org.springframework.beans.factory.annotation.Autowired
+	private AdminAccessService adminAccess;
+
 	@Transactional(readOnly = true)
 	public MeResponse me(Long userId) {
-		return MeResponse.from(findUser(userId));
+		return MeResponse.from(findUser(userId)).withAdmin(adminAccess != null && adminAccess.isAdmin(userId));
 	}
 
 	private User findUser(Long userId) {
